@@ -65,10 +65,10 @@ agent-sim snapshot
 The binary is `~/.local/bin/agent-sim` and is not on the default PATH in non-interactive shells; prefix
 `export PATH=$HOME/.local/bin:$PATH`.
 
-> **Which install gives you what.** The one-line installer fetches the upstream agent-sim release — there is
-> no SimShot release yet. That binary covers iPhone and iPad. SimShot's own additions (Duo fold/hinge,
-> display selection, the browser preview's `--display`/`--view-only`) only exist in this repo: build them
-> from a checkout with `cargo build --release` and use `target/release/agent-sim` (or copy it to
+> **Which install gives you what.** The one-line installer fetches the SimShot release (v0.2.0 and
+> later), which includes everything: iPhone, iPad, and the Duo additions (fold/hinge, display selection,
+> the browser preview's `--display`/`--view-only`). Building from a checkout with `cargo build --release`
+> gives you the same thing from source; use `target/release/agent-sim` (or copy it to
 > `~/.local/bin`). The installed copy at `~/.local/share/agent-sim/src/` is **not** a git checkout — there
 > is no `.git` there. To change the repo, clone it elsewhere and push from that checkout; do not edit the
 > installed copy as if it were the repo.
