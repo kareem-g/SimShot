@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Install agent-sim on an x86-64 Linux machine:
 #
-#   curl -fsSL https://raw.githubusercontent.com/Developing-Gamer/agent-sim/main/install.sh | bash
+#   curl -fsSL https://raw.githubusercontent.com/kareem-g/SimShot/main/install.sh | bash
 #
 # Puts the agent-sim command in ~/.local/bin and its scripts and hooks in ~/.local/share/agent-sim/src. Then run
 # `agent-sim setup` once (x86Sim, Apple's iOS runtime, a first phone; about half an hour), or set
@@ -11,7 +11,7 @@
 # AGENT_SIM_TARBALL (a local release tarball instead of downloading one).
 set -Eeuo pipefail
 
-REPO=Developing-Gamer/agent-sim
+REPO=kareem-g/SimShot
 HOME_DIR=${AGENT_SIM_HOME:-$HOME/.local/share/agent-sim}
 BIN=${AGENT_SIM_BIN:-$HOME/.local/bin}
 say() { printf '==> %s\n' "$*"; }
