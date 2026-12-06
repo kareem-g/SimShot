@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- README rewritten as the complete, agent-ready guide to every device type (iPhone, iPad, iPhone Duo):
+  device tables with exact App Store sizes, the shared-runtime note (iPhone and iPad use the same
+  iOS 27.2 runtime; the Duo may need its own build 24B91016s), how to download each thing, where things
+  live on disk, troubleshooting (JIT shared-cache cap and AOT rebuild, slow first boots, the no-sudo
+  setup gap), and a "For AI agents" section with machine facts.
+
 - iPhone Duo (foldable) support: `fold`, `unfold` and `hinge [degrees] [--ms]` on the CLI and as
   MCP tools (`fold`, `unfold`, `hinge`), reading the hinge state from the engine's hinge file
   (closed ≤ 5°, open ≥ 170°). `screenshot` and `tap` take `--display` (1 outer, 2 inner; inner
