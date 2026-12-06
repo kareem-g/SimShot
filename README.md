@@ -206,6 +206,7 @@ metal2vulkan. agent-sim builds the agent-facing product on top of it:
 - [docs/BENCHMARKS.md](docs/BENCHMARKS.md): speed, memory, several phones, snapshots
 - [docs/KNOWN_ISSUES.md](docs/KNOWN_ISSUES.md): what does not work yet and why
 - [docs/ROADMAP.md](docs/ROADMAP.md): what comes next
+- [docs/IPAD.md](docs/IPAD.md): iPad simulators on Ubuntu — device setup, 2048×2732 screenshots, GPU rendering, the JIT shared-cache cap and AOT rebuild
 - [CONTRIBUTING.md](CONTRIBUTING.md) and [SECURITY.md](SECURITY.md)
 
 ## Credits
