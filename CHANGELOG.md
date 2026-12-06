@@ -5,8 +5,11 @@
 - iPhone Duo (foldable) support: `fold`, `unfold` and `hinge [degrees] [--ms]` on the CLI and as
   MCP tools (`fold`, `unfold`, `hinge`), reading the hinge state from the engine's hinge file
   (closed ≤ 5°, open ≥ 170°). `screenshot` and `tap` take `--display` (1 outer, 2 inner; inner
-  taps take a point). Docs: [docs/DUO.md](docs/DUO.md). No engine change was needed: x86Sim's simhid
-  already accepts `fold` / `unfold` / `hinge` lines and publishes a frame ring per display.
+  taps take a point). Docs: [docs/DUO.md](docs/DUO.md). No engine change was needed: x86Sim's
+  simhid already accepts `fold` / `unfold` / `hinge` lines and publishes a frame ring per display.
+
+- `agent-sim serve` takes `--display` (1 outer, 2 inner) and `--view-only` for a watch-only
+  browser preview: the page shows the screen and sends no input back to the phone.
 
 - `agent-sim mac` carries no Apple key: the key macOS asks QEMU's SMC for is copied from the reims-ctl source that
   `mac build` fetches into `smc-key` in the Mac home the first time a Mac starts (`AGENT_SIM_MAC_SMC_KEY` overrides

@@ -30,6 +30,10 @@ pub struct Options {
     pub token: String,
     pub scale: usize,
     pub bitrate_bps: u32,
+    /// Display to stream: 1 is the outer display, 2 is a foldable's inner display.
+    pub display: u32,
+    /// View-only preview: the page shows the screen but sends no input back to the phone.
+    pub view_only: bool,
 }
 
 /// One encoded frame as sent to viewers: a 25-byte header (flags, sequence, publish time, send time; little endian)
@@ -45,6 +49,7 @@ struct Shared {
     viewers: AtomicUsize,
     want_keyframe: AtomicBool,
     input: std::sync::mpsc::Sender<Input>,
+    view_only: bool,
 }
 
 #[derive(Deserialize)]
@@ -135,12 +140,17 @@ async fn page(State(s): State<Arc<Shared>>, Path(token): Path<String>) -> Respon
     if token != s.token {
         return StatusCode::NOT_FOUND.into_response();
     }
+    let html = VIEWER.replacen(
+        "{{VIEW_ONLY}}",
+        if s.view_only { "true" } else { "false" },
+        1,
+    );
     (
         [
             (header::CONTENT_TYPE, "text/html; charset=utf-8"),
             (header::CACHE_CONTROL, "no-store"),
         ],
-        VIEWER,
+        html,
     )
         .into_response()
 }
@@ -185,7 +195,9 @@ async fn viewer(mut sock: WebSocket, s: Arc<Shared>) {
                         need_key = true;
                         s.want_keyframe.store(true, Ordering::Release);
                     }
-                    Ok(i) => { let _ = s.input.send(i); }
+                    // View-only previews never send input back to the phone (a keyframe
+                    // request is not input: it only asks the encoder for a fresh frame).
+                    Ok(i) => { if !s.view_only { let _ = s.input.send(i); } }
                     Err(_) => {}
                 },
                 Some(Ok(Message::Close(_))) | None | Some(Err(_)) => break,
@@ -197,7 +209,7 @@ async fn viewer(mut sock: WebSocket, s: Arc<Shared>) {
 }
 
 pub async fn run(opts: Options) -> Result<()> {
-    let ring = opts.device.ring_path()?;
+    let ring = opts.device.ring_path_for(opts.display)?;
     let (frames, _) = broadcast::channel(8);
     let (input_tx, input_rx) = std::sync::mpsc::channel();
     let shared = Arc::new(Shared {
@@ -206,6 +218,7 @@ pub async fn run(opts: Options) -> Result<()> {
         viewers: AtomicUsize::new(0),
         want_keyframe: AtomicBool::new(false),
         input: input_tx,
+        view_only: opts.view_only,
     });
     {
         let s = shared.clone();
@@ -227,11 +240,15 @@ pub async fn run(opts: Options) -> Result<()> {
         .await
         .with_context(|| format!("listening on {}", opts.listen))?;
     println!(
-        "agent-sim: serving {} at http://{}/{}/",
+        "agent-sim: serving {} display {} at http://{}/{}/",
         opts.device.dir.display(),
+        opts.display,
         opts.listen,
         opts.token
     );
+    if opts.view_only {
+        println!("agent-sim: view-only: the page shows the screen but sends no input back");
+    }
     axum::serve(listener, app)
         .with_graceful_shutdown(async {
             let _ = tokio::signal::ctrl_c().await;

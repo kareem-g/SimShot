@@ -39,8 +39,15 @@ const stats = document.getElementById("stats");
 const note = document.getElementById("note");
 const base = location.pathname.endsWith("/") ? location.pathname : location.pathname + "/";
 const wsUrl = (location.protocol === "https:" ? "wss://" : "ws://") + location.host + base + "ws";
+// Filled in by the server: true when `serve --view-only` (the page shows the screen but
+// sends no input back to the phone).
+const VIEW_ONLY = {{VIEW_ONLY}};
 
 if (!("VideoDecoder" in window)) note.textContent = "This browser has no WebCodecs: use a recent Chrome, Edge or Safari.";
+if (VIEW_ONLY) {
+  document.querySelector(".bar").style.display = "none";
+  note.textContent = "View-only preview";
+}
 
 let ws, decoder = null, codec = null, waitingKey = true;
 let frames = 0, bytes = 0, lastLatency = 0, lastEncode = 0;
@@ -82,7 +89,7 @@ function askKeyframe() {
 function connect() {
   ws = new WebSocket(wsUrl);
   ws.binaryType = "arraybuffer";
-  ws.onopen = () => { note.textContent = ""; waitingKey = true; };
+  ws.onopen = () => { note.textContent = VIEW_ONLY ? "View-only preview" : ""; waitingKey = true; };
   ws.onclose = () => { stats.textContent = "reconnecting…"; setTimeout(connect, 1000); };
   ws.onmessage = (ev) => {
     if (typeof ev.data === "string") return;
@@ -114,7 +121,7 @@ setInterval(() => {
   frames = 0; bytes = 0;
 }, 1000);
 
-function send(msg) { if (ws.readyState === 1) ws.send(JSON.stringify(msg)); }
+function send(msg) { if (VIEW_ONLY) return; if (ws.readyState === 1) ws.send(JSON.stringify(msg)); }
 function pos(e) {
   const r = canvas.getBoundingClientRect();
   return { x: (e.clientX - r.left) / r.width, y: (e.clientY - r.top) / r.height };

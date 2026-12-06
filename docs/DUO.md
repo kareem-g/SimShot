@@ -56,9 +56,14 @@ has its own frame ring, so captures and taps take a display:
 agent-sim -d duo screenshot -o duo-outer.png               # display 1, the outer screen
 agent-sim -d duo screenshot --display 2 -o duo-inner.png   # display 2, the inner screen
 agent-sim -d duo tap --display 2 335 476                   # a point on the inner display
+agent-sim -d duo serve --display 2 --view-only             # stream the inner display to a browser
 ```
 
 The MCP `screenshot` and `tap` tools take the same `display` (default 1). Two limits: a tap on
 the inner display takes a point (`X Y` in that display's points) — element references (`@e3`)
 and text matches resolve against the outer display's accessibility tree — and an inner screenshot
 is returned as its own frame, without the outer display's orientation rotation.
+
+The browser preview (`agent-sim serve`) already streams the screen as H.264 to a page;
+`--display 2` streams the inner display, and `--view-only` makes the page watch-only (it shows
+the screen and sends no input back). It listens on localhost by default.

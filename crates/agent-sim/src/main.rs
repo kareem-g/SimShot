@@ -422,6 +422,12 @@ enum Command {
         /// Video bitrate in kbit/s.
         #[arg(long, default_value_t = 4000)]
         bitrate: u32,
+        /// Display to stream: 1 is the outer display, 2 is a foldable's inner display.
+        #[arg(long, default_value_t = 1)]
+        display: u32,
+        /// View-only preview: the page shows the screen but sends no input back to the phone.
+        #[arg(long)]
+        view_only: bool,
     },
     /// Time the streaming path on synthetic frames (for tuning).
     #[command(hide = true)]
@@ -832,6 +838,8 @@ fn main() -> Result<()> {
             token,
             scale,
             bitrate,
+            display,
+            view_only,
         } => {
             let token = match token {
                 Some(t) if t.len() >= 16 && t.chars().all(|c| c.is_ascii_alphanumeric()) => t,
@@ -844,6 +852,8 @@ fn main() -> Result<()> {
                 token,
                 scale: scale as usize,
                 bitrate_bps: bitrate.saturating_mul(1000),
+                display,
+                view_only,
             };
             tokio::runtime::Builder::new_multi_thread()
                 .enable_all()

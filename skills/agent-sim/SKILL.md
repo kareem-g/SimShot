@@ -43,6 +43,8 @@ Every command takes `--device NAME` (default `p`, or `$AGENT_SIM_DEVICE`).
   when reporting a bug.
 - Foldables: `agent-sim fold`, `agent-sim unfold`, `agent-sim hinge 90` (or `agent-sim hinge` to read the angle)
   on an iPhone Duo; `screenshot --display 2` and `tap --display 2 X Y` capture and tap the inner display.
+- `agent-sim serve` streams the screen to a browser page; `--display 2` streams a foldable's inner display and
+  `--view-only` makes the page watch-only (no input back to the phone).
 - As an MCP server (`agent-sim mcp`) the same commands are tools, and actions return the next snapshot.
 
 ## A real Mac (when Xcode or Apple's own Simulator is needed)

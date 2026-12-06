@@ -126,8 +126,10 @@ WebCodecs, so a recent Chrome, Edge or Safari) and sends touches, keys, scrollin
 back. Touches that start at a screen edge are system gestures: a swipe up from the bottom goes home. Keep the token
 private.
 
-By default it listens on localhost only (`127.0.0.1:7979`); pass `--listen` with the machine's address to watch
-it from another machine on the same network, and keep the token private either way.
+`--display 2` streams a foldable's inner display instead of the outer one, and `--view-only` turns the page
+into a watch-only preview: it shows the screen and sends nothing back. By default it listens on localhost only
+(`127.0.0.1:7979`); pass `--listen` with the machine's address to watch it from another machine on the same
+network, and keep the token private either way.
 
 ## Many phones
 
