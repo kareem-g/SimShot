@@ -271,7 +271,7 @@ impl Runner for X86Runner {
         }
         // no spare: the same phone, restarted
         eprintln!("simshot test: restarting {dead}");
-        cmd::up(dead)?;
+        cmd::up(dead, None)?;
         Ok(dead.to_string())
     }
 

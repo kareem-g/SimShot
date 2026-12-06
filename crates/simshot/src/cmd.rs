@@ -9,8 +9,14 @@ use anyhow::{Context, Result, bail};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
-pub fn up(name: &str) -> Result<()> {
-    phone::script("phone.sh", &["start", name], &[])?;
+/// Boot the phone and wait for its home screen. `gpu` is `--gpu` / `SIMSHOT_GPU` for this boot
+/// (`auto`, `nvidia`, `cpu`); `None` leaves `phone.sh` to read the environment.
+pub fn up(name: &str, gpu: Option<&str>) -> Result<()> {
+    let env: &[(&str, &str)] = match gpu {
+        Some(g) => &[("SIMSHOT_GPU", g)],
+        None => &[],
+    };
+    phone::script("phone.sh", &["start", name], env)?;
     phone::script("phone.sh", &["wait", name], &[])
 }
 
@@ -58,7 +64,13 @@ pub fn status() -> Result<()> {
                 "crashed (Darling's server exited; `simshot up` restarts it)"
             }
         };
-        println!("{name}\t{state}\t{model}");
+        // what a running phone actually renders on, from its mtlvk's environment
+        let backend = if phone::health(&dev) == phone::Health::Running {
+            phone::render_backend(&dev).map(|b| format!(" · Metal on {b}"))
+        } else {
+            None
+        };
+        println!("{name}\t{state}{}\t{model}", backend.unwrap_or_default());
     }
     if !found {
         println!("no phones yet: run scripts/setup-vm.sh");
@@ -1313,7 +1325,7 @@ pub fn effects(name: &str, mode: &str) -> Result<String> {
         )?;
     }
     if phone::is_running(&dev) {
-        up(name)?;
+        up(name, None)?;
         return Ok(format!("effects {mode}; phone restarted"));
     }
     Ok(format!("effects {mode}"))

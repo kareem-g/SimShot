@@ -492,6 +492,47 @@ pub fn is_running(dev: &Device) -> bool {
     health(dev) == Health::Running
 }
 
+/// What a running phone's Metal renders on, from its mtlvk process's environment: the Vulkan driver file it was
+/// started with (`VK_ICD_FILENAMES`). `None` when the phone is not running or its mtlvk is not found.
+pub fn render_backend(dev: &Device) -> Option<String> {
+    let sock = format!("run-a64-{}/mtlvk.sock", short_name(dev));
+    let dir = std::fs::read_dir("/proc").ok()?;
+    for e in dir.flatten() {
+        let base = e.path();
+        if !e
+            .file_name()
+            .to_str()
+            .is_some_and(|n| n.chars().all(|c| c.is_ascii_digit()))
+        {
+            continue;
+        }
+        let Ok(cmdline) = std::fs::read(base.join("cmdline")) else {
+            continue;
+        };
+        let argv0 = cmdline.split(|b| *b == 0).next().unwrap_or_default();
+        if argv0.rsplit(|b| *b == b'/').next().unwrap_or_default() != b"mtlvk" {
+            continue;
+        }
+        if !cmdline.windows(sock.len()).any(|w| w == sock.as_bytes()) {
+            continue;
+        }
+        let Ok(environ) = std::fs::read(base.join("environ")) else {
+            continue;
+        };
+        for v in environ.split(|b| *b == 0) {
+            if let Some(icd) = v
+                .strip_prefix(b"VK_ICD_FILENAMES=")
+                .and_then(|v| std::str::from_utf8(v).ok())
+            {
+                let first = icd.split(':').find(|p| !p.is_empty())?;
+                return Some(crate::gpu::describe_icd(Path::new(first)).to_string());
+            }
+        }
+        return Some("the Vulkan loader's choice".to_string());
+    }
+    None
+}
+
 /// Why the phone cannot answer: stopped, or crashed (and how to get it back).
 pub fn not_running(dev: &Device) -> anyhow::Error {
     match health(dev) {

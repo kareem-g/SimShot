@@ -265,13 +265,40 @@ SimShot exists to produce the screenshots App Store Connect asks for, straight f
 
 - **iPhone 6.9" (1320×2868) and 6.5" (1242×2688)** and **iPad 13" (2048×2732)** — the exact sizes, captured from real simulator devices. The iPad shot needs no resize: the iPad Pro 12.9" simulator renders at exactly 2048×2732. Duo outer (1398×2034) and inner (2007×2853) are the sizes App Store Connect lists for the Duo.
 - **Agent-driven captures:** install a universal `.ipa`, drive the app over MCP (`snapshot`, `tap`, `type`, `screenshot`), and capture a full customer journey screen by screen.
-- **GPU rendering:** on a host with an NVIDIA GPU the simulator renders through Metal-over-Vulkan instead of CPU, so captures stay fast. Observed on a GeForce GTX 1650 Ti Mobile (driver 570.86.10): the sim launches with `VK_ICD_FILENAMES=/usr/share/vulkan/icd.d/nvidia_icd.json` and the `mtlvk` process runs with `X86SIM_METAL_IN_SIM=1` (also visible in the device's `sim.env`). "No Mac, no GPU" means no GPU is *required*.
+- **GPU rendering:** on a host with an NVIDIA GPU the simulator renders through Metal-over-Vulkan instead of CPU, so captures stay fast ([GPU or CPU rendering](#gpu-or-cpu-rendering)). Observed on a GeForce GTX 1650 Ti Mobile (driver 570.86.10): the sim launches with `VK_ICD_FILENAMES=/usr/share/vulkan/icd.d/nvidia_icd.json` and the `mtlvk` process runs with `X86SIM_METAL_IN_SIM=1` (also visible in the device's `sim.env`). "No Mac, no GPU" means no GPU is *required*.
 - **iPad setup:** [docs/IPAD.md](docs/IPAD.md) — device setup, 2048×2732 screenshots, GPU rendering, the JIT shared-cache cap and the AOT rebuild.
 - **iPhone Duo (foldable):** [docs/DUO.md](docs/DUO.md) — fold and unfold the Duo from the CLI or MCP, read its hinge angle, and capture the outer and inner displays separately.
 
 A proven journey (2026-12-05, iPad): a universal `.ipa` installed, the app driven over MCP, and a full
 17-screen customer journey captured at exactly 2048×2732 (welcome, onboarding, login, OTP, signed in, Home,
 Services, service detail, Cart, booking, profile, chat, notifications, orders, order detail, My homes, settings).
+
+## GPU or CPU rendering
+
+The phone's Metal draws through Vulkan: on an NVIDIA GPU when the host has one, else on Mesa's CPU driver
+(lavapipe). The switch is `simshot up --gpu` (or `SIMSHOT_GPU` in the environment; the flag wins for that boot):
+
+```sh
+simshot up --gpu auto     # the default: NVIDIA GPU when there is one, else lavapipe
+simshot up --gpu nvidia   # require the GPU; the phone does not start without one
+simshot up --gpu cpu      # lavapipe even when a GPU is there
+SIMSHOT_GPU=cpu simshot up
+```
+
+| `--gpu` | Metal runs on |
+|---|---|
+| `auto` (default) | the NVIDIA GPU when NVIDIA's driver has one (any model, found through `vulkaninfo` or the loaded NVIDIA kernel driver), else lavapipe |
+| `nvidia` | the NVIDIA GPU; without one the phone does not start |
+| `cpu` | lavapipe, as before (`off` is the old name for it) |
+
+`VK_ICD_FILENAMES`, in the environment or in x86Sim's `x86sim.env`, picks the driver itself and overrides the
+switch. The choice applies at boot: changing it restarts the phone, and a bad value leaves a running phone
+running. `simshot doctor` shows which backend the next boot would use, and `simshot status` shows which one a
+running phone renders on (from its `mtlvk` process).
+
+Use CPU when the host has no GPU, or to reproduce what a GPU-less machine does — a rendering difference that
+only shows on one backend, a bug report from a cloud VM. It costs speed: on a laptop with a GTX 1650 Ti, a
+first boot took 4 minutes on the GPU instead of 29 on lavapipe, and a warm reboot about 80 seconds.
 
 ## Many phones
 

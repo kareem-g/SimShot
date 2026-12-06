@@ -109,7 +109,7 @@ pub fn apply(name: &str, s: &Settings, restart: bool) -> Result<String> {
         out.push("keychain emptied".into());
     }
     if reboot {
-        cmd::up(name)?;
+        cmd::up(name, None)?;
         out.push("restarted the phone for the time zone and language".into());
     } else if s.needs_restart() && was_running {
         out.push(
@@ -204,7 +204,7 @@ pub fn save(name: &str, snap: &str) -> Result<String> {
     }
     let r = x86sim_global(&["clone", name, &target]);
     if was_running {
-        cmd::up(name)?;
+        cmd::up(name, None)?;
     }
     r?;
     Ok(format!(
@@ -233,7 +233,7 @@ pub fn restore(name: &str, snap: &str, boot: bool) -> Result<String> {
     }
     x86sim_global(&["clone", &source, name])?;
     if boot {
-        cmd::up(name)?;
+        cmd::up(name, None)?;
     }
     Ok(format!(
         "{name} restored from {snap}{}",

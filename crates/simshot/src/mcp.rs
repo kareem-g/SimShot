@@ -261,7 +261,9 @@ fn tools() -> Value {
         tool(
             "boot",
             "Boot the phone and wait for its home screen (about 15-40 s). Phones usually run already.",
-            json!({}),
+            json!({
+                "gpu": {"type": "string", "enum": ["auto", "nvidia", "cpu"], "description": "What draws the phone's Metal: auto (the NVIDIA GPU when there is one, else lavapipe), nvidia (requires the GPU), cpu (lavapipe even with a GPU). Omit for the machine's default."}
+            }),
             &[]
         ),
     ])
@@ -346,7 +348,7 @@ fn call(default_device: &str, name: &str, args: &Value) -> Result<Value> {
         .unwrap_or(default_device)
         .to_string();
     if name == "boot" {
-        cmd::up(&dev_name)?;
+        cmd::up(&dev_name, args.get("gpu").and_then(Value::as_str))?;
         let dev = Device::find(&dev_name)?;
         return then_snapshot(&dev, format!("{dev_name} is up"));
     }

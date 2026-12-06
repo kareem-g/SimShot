@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- GPU/CPU rendering switch: `simshot up --gpu auto|nvidia|cpu` (and `SIMSHOT_GPU`, same values; the flag
+  wins for that boot). `auto` is the default: the NVIDIA GPU when NVIDIA's driver has one (any model), else
+  lavapipe. `nvidia` requires the GPU, `cpu` always uses lavapipe (`off` is the old name for it), and
+  `VK_ICD_FILENAMES` still overrides the switch. A bad value fails before a running phone is stopped.
+  `simshot doctor` shows which backend the next boot would use, and `simshot status` shows which one a
+  running phone renders on (from its `mtlvk` process). The MCP `boot` tool takes the same `gpu` argument.
+  Ported from the `gpu-nvidia-auto` fork's `AGENT_SIM_GPU` work, renamed to `SIMSHOT_GPU`.
+
 - Renamed the tool from agent-sim to **simshot**: binary, crate, MCP server name, install.sh, the
   GitHub Action (`simshot-version` input), scripts and docs. Env vars are now `SIMSHOT_*`
   (`SIMSHOT_DEVICE`, `SIMSHOT_HOME`, ...), the home directory is `~/.local/share/simshot`, and the

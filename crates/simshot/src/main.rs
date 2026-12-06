@@ -5,6 +5,7 @@ mod device;
 mod doctor;
 mod encode_bench;
 mod files;
+mod gpu;
 mod input;
 mod ipa;
 mod mac;
@@ -67,6 +68,10 @@ enum Command {
         /// Restore the phone from this saved phone first (`simshot snapshot-phone save NAME`).
         #[arg(long)]
         snapshot: Option<String>,
+        /// What draws the phone's Metal: auto (the NVIDIA GPU when there is one, else lavapipe), nvidia
+        /// (requires the GPU), cpu (lavapipe even with a GPU). Same as SIMSHOT_GPU; the flag wins.
+        #[arg(long, value_parser = ["auto", "nvidia", "cpu"])]
+        gpu: Option<String>,
     },
     /// Shut the phone down.
     Down,
@@ -628,9 +633,9 @@ fn main() -> Result<()> {
         }
         Command::Mcp => mcp::run(&name),
         Command::Mac { mac: m, command } => mac::run(&mac::vm::pick(m.as_deref()), command),
-        Command::Up { snapshot } => match snapshot {
+        Command::Up { snapshot, gpu } => match snapshot {
             Some(s) => say(testenv::restore(&name, &s, true)),
-            None => cmd::up(&name),
+            None => cmd::up(&name, gpu.as_deref()),
         },
         Command::Env {
             appearance,
@@ -871,6 +876,18 @@ mod tests {
     #[test]
     fn cli_is_well_formed() {
         Cli::command().debug_assert();
+    }
+
+    #[test]
+    fn up_parses_gpu() {
+        match Cli::parse_from(["simshot", "up", "--gpu", "cpu"]).command {
+            Command::Up { gpu, snapshot } => {
+                assert_eq!(gpu.as_deref(), Some("cpu"));
+                assert_eq!(snapshot, None);
+            }
+            _ => panic!("expected Up"),
+        }
+        assert!(Cli::try_parse_from(["simshot", "up", "--gpu", "fast"]).is_err());
     }
 
     #[test]

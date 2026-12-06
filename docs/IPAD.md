@@ -84,11 +84,18 @@ refs), `screenshot -o /path/shot.png`, `tap @eN` / `tap x y`, `type`,
 ## GPU rendering (when the host has one)
 
 "No Mac, no GPU" means no GPU is *required*. On a host that has one, the
-sim can render on it: observed on a GeForce GTX 1650 Ti Mobile (driver
-570.86.10), with the sim launched using
+sim can render on it: `simshot up` picks the NVIDIA GPU when NVIDIA's
+driver has one, else lavapipe — see [GPU or CPU rendering](../README.md#gpu-or-cpu-rendering)
+for the `--gpu` / `SIMSHOT_GPU` switch. Observed on a GeForce GTX 1650 Ti
+Mobile (driver 570.86.10), with the sim launched using
 `VK_ICD_FILENAMES=/usr/share/vulkan/icd.d/nvidia_icd.json` and the `mtlvk`
 process (Metal-over-Vulkan) running with `X86SIM_METAL_IN_SIM=1`
 (also visible in the device's `sim.env`).
+
+A machine that used to pin the GPU by patching x86Sim's `boot-a64.sh` to
+export `VK_ICD_FILENAMES` unconditionally should make that pin a default
+instead — only export it when it is not already set — or the switch cannot
+choose lavapipe: the pin would override every boot.
 
 ## First boot takes a while
 

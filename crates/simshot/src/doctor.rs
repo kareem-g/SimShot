@@ -200,6 +200,17 @@ pub fn run(name: &str) -> Vec<Check> {
             "no Vulkan ICD found; on a machine without a GPU install Mesa's lavapipe (mesa-vulkan-drivers)",
         )),
     }
+    // what `simshot up` would render on: the SIMSHOT_GPU choice against what is installed
+    match crate::gpu::mode_from_env().and_then(crate::gpu::resolve) {
+        Ok(r) => {
+            let detail = match &r.icd {
+                Some(p) => format!("{} ({})", r.describe, p.display()),
+                None => r.describe,
+            };
+            v.push(check(Level::Ok, "Metal rendering", detail))
+        }
+        Err(e) => v.push(check(Level::Fail, "Metal rendering", e)),
+    }
 
     // simshot's own pieces
     match phone::x86sim() {
