@@ -9,8 +9,8 @@ HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 H=${OUT:-$HOME/many-phones}; mkdir -p $H/runs; R=$H/runs/$tag.$(date +%H%M%S); mkdir -p $R
 phones=$(seq -f pool%g 1 $anim | tr '\n' ' ')
 pkill -f '[b]ot.py' 2>/dev/null
-if [ "${FRESH:-1}" = 1 ]; then for p in $phones; do agent-sim --device $p terminate com.apple.mobilesafari >/dev/null 2>&1 & done; wait; sleep 5; fi
-for p in $phones; do agent-sim --device $p open "http://127.0.0.1:8000/dino2.html?$q" >/dev/null 2>&1 & done; wait
+if [ "${FRESH:-1}" = 1 ]; then for p in $phones; do simshot --device $p terminate com.apple.mobilesafari >/dev/null 2>&1 & done; wait; sleep 5; fi
+for p in $phones; do simshot --device $p open "http://127.0.0.1:8000/dino2.html?$q" >/dev/null 2>&1 & done; wait
 sleep 40
 cd "$HERE"
 for p in $phones; do python3 bot.py $p $((secs + 25)) > $R/bot_$p.log 2>&1 & done

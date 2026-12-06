@@ -4,8 +4,8 @@
 // A permission prompt (posted by tccd) also goes away when the app it asks for quits, as tccd cancels it on a device
 // when its client's connection dies (the same lost notification). The app is the one the prompt names.
 //
-// Loaded into SpringBoard by scripts/phone.sh (x86Sim's per-program environment file). AGENT_SIM_HOOK_LOG=1 logs to
-// /tmp/agent-sim-springboard.log on the host (=2 also logs every check).
+// Loaded into SpringBoard by scripts/phone.sh (x86Sim's per-program environment file). SIMSHOT_HOOK_LOG=1 logs to
+// /tmp/simshot-springboard.log on the host (=2 also logs every check).
 #include <objc/runtime.h>
 #include <objc/message.h>
 #include <mach-o/dyld.h>
@@ -104,19 +104,19 @@ static void added(const struct mach_header *mh, intptr_t slide) {
 	if ((v = class_getInstanceVariable(c, "_cleanedUp"))) off_cleaned = ivar_getOffset(v);
 	if ((v = class_getInstanceVariable(c, "_sentResponse"))) off_sent = ivar_getOffset(v);
 	Method m = class_getInstanceMethod(c, sel_registerName("initWithMessage:replyPort:requestFlags:auditToken:applicationController:"));
-	if (!m || off_pid < 0 || off_port < 0 || off_cleaned < 0 || off_sent < 0) { L("agent-sim springboard hooks: SpringBoard's layout is not the expected one; off\n"); return; }
+	if (!m || off_pid < 0 || off_port < 0 || off_cleaned < 0 || off_sent < 0) { L("simshot springboard hooks: SpringBoard's layout is not the expected one; off\n"); return; }
 	orig_init = method_setImplementation(m, (IMP)hook_init);
 	dispatch_source_t t = dispatch_source_create(DISPATCH_SOURCE_TYPE_TIMER, 0, 0, dispatch_get_main_queue());
 	dispatch_source_set_timer(t, dispatch_time(DISPATCH_TIME_NOW, NSEC_PER_SEC), NSEC_PER_SEC, NSEC_PER_SEC / 4);
 	dispatch_source_set_event_handler_f(t, check);
 	dispatch_resume(t);
-	L("agent-sim springboard hooks: on\n");
+	L("simshot springboard hooks: on\n");
 }
 __attribute__((constructor)) static void init(void) {
 	if (strcmp(getprogname(), "SpringBoard")) return;
-	const char *e = getenv("AGENT_SIM_HOOK_LOG");
+	const char *e = getenv("SIMSHOT_HOOK_LOG");
 	if (e && *e >= '1') {
-		lg = fopen("/Volumes/SystemRoot/tmp/agent-sim-springboard.log", "a");
+		lg = fopen("/Volumes/SystemRoot/tmp/simshot-springboard.log", "a");
 		verbose = *e >= '2';
 	}
 	_dyld_register_func_for_add_image(added);

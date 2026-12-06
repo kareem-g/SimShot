@@ -1,7 +1,7 @@
 # Fixes to x86Sim
 
 Patches against x86Sim's tagged source (currently `v0.8.1`), built and installed by `scripts/patch-x86sim.sh`
-(`scripts/setup-vm.sh` runs it unless `AGENT_SIM_PATCH_X86SIM=0`). They change x86Sim's code, so they are under
+(`scripts/setup-vm.sh` runs it unless `SIMSHOT_PATCH_X86SIM=0`). They change x86Sim's code, so they are under
 x86Sim's license, GPL-3.0-or-later. A patch named `NNNN-darlingserver-*.patch` changes Darling's server, the process
 that carries every Mach call of a phone (`external/darling/src/external/darlingserver` in x86Sim's tree, paths in the
 patch relative to it); the others change x86Sim's ARM translator (`linux/arm64jit`).

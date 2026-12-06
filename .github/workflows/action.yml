@@ -30,7 +30,7 @@ jobs:
       - name: ci-action.sh without a phone
         run: |
           GITHUB_OUTPUT=$(mktemp) scripts/ci-action.sh cache-paths | tee paths
-          grep -qx 'runtime-key=agent-sim-runtime-24B8117' paths
+          grep -qx 'runtime-key=simshot-runtime-24B8117' paths
           grep -q '^phone-path=.*/x86sim-0.8.1 ' paths
           # a bad phone count is refused before anything starts
           if scripts/ci-action.sh boot 0 2>err; then exit 1; fi

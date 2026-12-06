@@ -10,7 +10,7 @@ for i in $(seq 1 $n); do
   ring2) c=$(( (i-1) % 8 )),$(( i % 8 )) ;;
   *) c=$mode ;;
   esac
-  cg=$(systemctl --user show -p ControlGroup --value agent-sim-phone-pool$i)
+  cg=$(systemctl --user show -p ControlGroup --value simshot-phone-pool$i)
   for p in $(cat /sys/fs/cgroup$cg/cgroup.procs); do sudo taskset -a -c -p $c $p >/dev/null 2>&1; done
 done
 echo "pinned $mode $n"

@@ -74,7 +74,7 @@ class Phone:
         self.device = device
         ver = os.environ.get("X86SIM_VERSION", "0.5.3")
         home = os.path.expanduser("~")
-        self.x86sim = os.path.join(os.environ.get("AGENT_SIM_HOME", f"{home}/.local/share/agent-sim"),
+        self.x86sim = os.path.join(os.environ.get("SIMSHOT_HOME", f"{home}/.local/share/simshot"),
                                    f"x86sim-{ver}", "AppRun")
         self.data = os.path.join(os.environ.get("XDG_DATA_HOME", f"{home}/.local/share"), "x86sim")
         self.dir = os.path.join(self.data, "var", f"device-a64-{device}")
@@ -194,7 +194,7 @@ def main():
     if not a.no_boot:
         result["boot"] = boot(ph)
     # the environment the phone really runs with, so a setting that did not reach it shows
-    out = sh(["systemctl", "--user", "show", f"agent-sim-phone-{a.device}", "-p", "Environment"], env=ph.env)[1]
+    out = sh(["systemctl", "--user", "show", f"simshot-phone-{a.device}", "-p", "Environment"], env=ph.env)[1]
     result["phone_env"] = sorted(v for v in out.strip().removeprefix("Environment=").split() if "=" in v)
     missing = [k for k in extra if not any(v.startswith(k + "=") for v in result["phone_env"])]
     if missing:

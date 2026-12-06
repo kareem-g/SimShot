@@ -1,17 +1,17 @@
 #!/usr/bin/env bash
-# The steps of agent-sim's GitHub Action (action.yml, cleanup/action.yml), as a script so any CI system (GitLab CI,
+# The steps of simshot's GitHub Action (action.yml, cleanup/action.yml), as a script so any CI system (GitLab CI,
 # CircleCI, a shell on a self-hosted runner) runs the same ones:
 #
-#   scripts/ci-action.sh install [VERSION]   agent-sim on PATH: `source` builds this checkout (default), `latest` or a
+#   scripts/ci-action.sh install [VERSION]   simshot on PATH: `source` builds this checkout (default), `latest` or a
 #                                           tag (v0.2.0) downloads a release with install.sh
 #   scripts/ci-action.sh cache-paths         the directories worth caching between jobs, one per line, and the key
 #   scripts/ci-action.sh prepare             x86Sim, the iOS runtime and the pool's base phone (scripts/setup-vm.sh;
 #                                           skips what a restored cache already holds)
-#   scripts/ci-action.sh boot N              N phones booted (agent-sim pool up N); prints their names, comma-separated
+#   scripts/ci-action.sh boot N              N phones booted (simshot pool up N); prints their names, comma-separated
 #   scripts/ci-action.sh collect DIR         each running pool phone's screen, UI snapshot and state into DIR/phones/
 #   scripts/ci-action.sh down                stop every pool phone
 #
-# Environment: X86SIM_VERSION, RUNTIME_BUILD, FIDELITY (as setup-vm.sh reads them), AGENT_SIM_HOME, X86SIM_DATA. In a
+# Environment: X86SIM_VERSION, RUNTIME_BUILD, FIDELITY (as setup-vm.sh reads them), SIMSHOT_HOME, X86SIM_DATA. In a
 # GitHub Actions job, GITHUB_PATH, GITHUB_ENV and GITHUB_OUTPUT are written too.
 set -Eeuo pipefail
 
@@ -20,10 +20,10 @@ SRC=$(cd "$HERE/.." && pwd)
 X86SIM_VERSION=${X86SIM_VERSION:-0.8.1}
 RUNTIME_BUILD=${RUNTIME_BUILD:-24B8117}
 FIDELITY=${FIDELITY:-fast}
-ROOT=${AGENT_SIM_HOME:-$HOME/.local/share/agent-sim}
+ROOT=${SIMSHOT_HOME:-$HOME/.local/share/simshot}
 DATA=${X86SIM_DATA:-${XDG_DATA_HOME:-$HOME/.local/share}/x86sim}
 CACHE=${X86SIM_CACHE:-${XDG_CACHE_HOME:-$HOME/.cache}/x86sim}
-BIN=${AGENT_SIM_BIN:-$HOME/.local/bin}
+BIN=${SIMSHOT_BIN:-$HOME/.local/bin}
 
 say() { printf '==> %s\n' "$*"; }
 die() { printf 'ci-action.sh: %s\n' "$*" >&2; exit 1; }
@@ -36,21 +36,21 @@ install)
 	mkdir -p "$BIN"
 	if [ "$version" = source ]; then
 		command -v cargo >/dev/null || die "building from source needs Rust (rustup); or install a release: version latest"
-		say "Building agent-sim from $SRC"
+		say "Building simshot from $SRC"
 		(cd "$SRC" && cargo build --release --locked)
-		ln -sf "$SRC/target/release/agent-sim" "$BIN/agent-sim"
+		ln -sf "$SRC/target/release/simshot" "$BIN/simshot"
 	else
-		AGENT_SIM_VERSION=$version AGENT_SIM_BIN=$BIN "$SRC/install.sh"
+		SIMSHOT_VERSION=$version SIMSHOT_BIN=$BIN "$SRC/install.sh"
 	fi
 	[ -z "${GITHUB_PATH:-}" ] || echo "$BIN" >>"$GITHUB_PATH"
-	"$BIN/agent-sim" --version
+	"$BIN/simshot" --version
 	;;
 cache-paths)
 	# The iOS runtime (Apple's download, unpacked: the largest part) on its own key, since it changes least; x86Sim,
 	# its pre-translated code for that runtime and the prepared base phone on a key that has the x86Sim release too.
-	echo "runtime-key=agent-sim-runtime-$RUNTIME_BUILD"
+	echo "runtime-key=simshot-runtime-$RUNTIME_BUILD"
 	echo "runtime-path=$DATA/runtimes/*-$RUNTIME_BUILD-arm64"
-	echo "phone-key=agent-sim-phone-x86sim$X86SIM_VERSION-$RUNTIME_BUILD-$FIDELITY-v2"
+	echo "phone-key=simshot-phone-x86sim$X86SIM_VERSION-$RUNTIME_BUILD-$FIDELITY-v2"
 	echo "phone-path=$ROOT/x86sim-$X86SIM_VERSION $CACHE/jc-$RUNTIME_BUILD $DATA/var/device-a64-base-pool"
 	;;
 prepare)
@@ -66,19 +66,19 @@ boot)
 	phones=$(seq -f 'pool%g' 1 "$n" | paste -sd, -)
 	output devices "$phones"
 	output device pool1
-	# one phone: plain agent-sim commands use it without --device
-	[ -z "${GITHUB_ENV:-}" ] || echo "AGENT_SIM_DEVICE=pool1" >>"$GITHUB_ENV"
+	# one phone: plain simshot commands use it without --device
+	[ -z "${GITHUB_ENV:-}" ] || echo "SIMSHOT_DEVICE=pool1" >>"$GITHUB_ENV"
 	echo "$phones"
 	;;
 collect)
 	dir=${2:?usage: ci-action.sh collect DIR}
-	agent_sim=$(command -v agent-sim || echo "$BIN/agent-sim")
+	simshot=$(command -v simshot || echo "$BIN/simshot")
 	mkdir -p "$dir/phones"
 	for d in "$DATA"/var/device-a64-pool*; do
 		[ -d "$d" ] || continue
 		p=${d##*/device-a64-}
 		[ "$("$HERE/phone.sh" status "$p" 2>/dev/null)" = active ] || continue
-		"$agent_sim" --device "$p" artifacts collect "$dir/phones/$p" || echo "ci-action.sh: collecting from $p failed" >&2
+		"$simshot" --device "$p" artifacts collect "$dir/phones/$p" || echo "ci-action.sh: collecting from $p failed" >&2
 	done
 	;;
 down)

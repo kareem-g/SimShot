@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+- Renamed the tool from agent-sim to **simshot**: binary, crate, MCP server name, install.sh, the
+  GitHub Action (`simshot-version` input), scripts and docs. Env vars are now `SIMSHOT_*`
+  (`SIMSHOT_DEVICE`, `SIMSHOT_HOME`, ...), the home directory is `~/.local/share/simshot`, and the
+  release tarball is `simshot-x86_64-linux.tar.gz`. The upstream project
+  [agent-sim](https://github.com/Developing-Gamer/agent-sim) by Developing-Gamer is unchanged and
+  still credited in the README. Old `AGENT_SIM_*` variables are no longer read, except the
+  prebuilt hooks still accept `AGENT_SIM_HOOK_LOG` until they are rebuilt on a Mac.
+
 ## 0.2.0 - 2026-12-06
 
 - README rewritten as the complete, agent-ready guide to every device type (iPhone, iPad, iPhone Duo):
@@ -14,7 +24,7 @@
   taps take a point). Docs: [docs/DUO.md](docs/DUO.md). No engine change was needed: x86Sim's
   simhid already accepts `fold` / `unfold` / `hinge` lines and publishes a frame ring per display.
 
-- `agent-sim serve` takes `--display` (1 outer, 2 inner) and `--view-only` for a watch-only
+- `simshot serve` takes `--display` (1 outer, 2 inner) and `--view-only` for a watch-only
   browser preview: the page shows the screen and sends no input back to the phone.
 
 - Fixed the Duo's inner-display capture: simfb names extra rings after their screenID (the
@@ -25,17 +35,17 @@
   "Activate Display" screen (SpringBoard never claims it on this runtime; `snapshot` also
   fails there).
 
-- `agent-sim mac` carries no Apple key: the key macOS asks QEMU's SMC for is copied from the reims-ctl source that
-  `mac build` fetches into `smc-key` in the Mac home the first time a Mac starts (`AGENT_SIM_MAC_SMC_KEY` overrides
+- `simshot mac` carries no Apple key: the key macOS asks QEMU's SMC for is copied from the reims-ctl source that
+  `mac build` fetches into `smc-key` in the Mac home the first time a Mac starts (`SIMSHOT_MAC_SMC_KEY` overrides
   it), and `mac doctor` checks it. Macs and golden images made before keep working with no step. `mac install` and
   `mac xcode` show Apple's licensing terms and ask once for a confirmation (`--accept-apple-licenses` or
-  `AGENT_SIM_MAC_ACCEPT_APPLE_LICENSES=1` where nobody can type). CI runs `scripts/check-no-apple.sh`, which fails if
+  `SIMSHOT_MAC_ACCEPT_APPLE_LICENSES=1` where nobody can type). CI runs `scripts/check-no-apple.sh`, which fails if
   the key, an Apple image or installer, or a VM disk is committed. docs/MAC.md has a new "Apple's licenses" section.
 
-- `agent-sim mac`: a real macOS 26 VM next to the phones, for Xcode and Apple's iOS Simulator (docs/MAC.md; inspired
+- `simshot mac`: a real macOS 26 VM next to the phones, for Xcode and Apple's iOS Simulator (docs/MAC.md; inspired
   by macbox). `mac build` builds QEMU with Reims vGPU's paravirtual Apple GPU, reims-ctl and reims-util from their own
   repositories (scripts/mac-host.sh); `mac doctor` checks the host. No GPU is needed: Reims runs on Mesa's lavapipe,
-  and on Linux before 7.2 agent-sim lets Reims's device start when the Vulkan device is a CPU one
+  and on Linux before 7.2 simshot lets Reims's device start when the Vulkan device is a CPU one
   (patches/reims-qemu). `mac install` goes from Apple's recovery image to a provisioned golden disk with no clicks
   (OCR of QMP screendumps, Recovery's Terminal, `startosinstall`, a second Recovery pass for a first-boot LaunchDaemon
   that makes the user and turns SSH on, Setup Assistant answered by its keys and clicked through): 54 min 45 s on a
@@ -55,11 +65,11 @@
   until the handler is back on it. `scripts/patch-x86sim.sh` now also builds darlingserver from x86Sim's Darling (only
   that target) and installs it next to the translator, keeping each original as `<name>.orig`. Numbers in
   docs/BENCHMARKS.md ("Eight phones and more").
-- A watchdog beside every phone (`phone.sh watch`, unit `agent-sim-watch-<phone>`, started and stopped with the phone;
-  `AGENT_SIM_WATCH=0` turns it off) brings a phone back when its touch socket stops being served after the boot: a
+- A watchdog beside every phone (`phone.sh watch`, unit `simshot-watch-<phone>`, started and stopped with the phone;
+  `SIMSHOT_WATCH=0` turns it off) brings a phone back when its touch socket stops being served after the boot: a
   backboardd that hangs is ended so launchd_sim starts a new one (then `launchctl kickstart`, then a restart of the
   phone), and a phone whose Darling server exited is restarted (about 45 s). Touch and key commands wait for it instead
-  of failing (up to 3 minutes; they also wait the 15 s the watchdog takes to notice), and `agent-sim status` and
+  of failing (up to 3 minutes; they also wait the 15 s the watchdog takes to notice), and `simshot status` and
   `doctor` show a phone it is bringing back as recovering, and a touch socket that does not answer.
 - `setup-vm.sh` repairs a pre-translated image that x86Sim's builders left mostly out: on a fresh machine all builders
   but the first could fail to reach the container's shellspawn, and 928 of 1725 chunks stayed "failed" while the
@@ -69,11 +79,11 @@
   game): `setup-vm.sh` adds compressed swap in RAM (zram, half of RAM, zstd) and lets phones use it where the cloud
   image forbids swap to user services (Boat sets `user.slice` `memory.swap.max=0` at every boot; `phone.sh` lifts it
   again when zram is on). Without it, eight phones on 16 GB lost one to the kernel's OOM killer with 10 GB of swap free;
-  with it, 8, 10 and 12 phones ran without one. `AGENT_SIM_HOST_MEMORY=0` leaves the machine as it is.
-- `pool.sh up` slows KSM's scan to 100 pages (`AGENT_SIM_KSM_IDLE_SCAN`) two minutes after the last boot: the fast scan
+  with it, 8, 10 and 12 phones ran without one. `SIMSHOT_HOST_MEMORY=0` leaves the machine as it is.
+- `pool.sh up` slows KSM's scan to 100 pages (`SIMSHOT_KSM_IDLE_SCAN`) two minutes after the last boot: the fast scan
   cost 0.15 to 0.3 of a core with eight phones (now 0.02 to 0.05).
 
-- `agent-sim test --shards N` splits a test run over N phones from the pool at once: the tests are listed once
+- `simshot test --shards N` splits a test run over N phones from the pool at once: the tests are listed once
   (`x86sim test --enumerate-tests`), dealt out by class (or by test target with `--shard-by bundle`) so each phone
   gets about as many, and the results merged into one JUnit file (`--junit`) and a per-shard summary with timings.
   `--devices a,b` names the phones instead. Exit status 0 when every test passed, 1 when one failed or a shard could
@@ -85,15 +95,15 @@
 - `--artifacts DIR` writes, for each failed test, the screenshot, the 12 seconds of screen before the failure (kept in
   memory while the tests run, 3 frames a second at half size), the UI snapshot, the app's logs and crash report and
   the phone's state, at the moment the failure line comes out, plus index.html and summary.md (also written to
-  `$GITHUB_STEP_SUMMARY`). `--artifacts-all` does it for every test. `agent-sim artifacts collect DIR` does the same
+  `$GITHUB_STEP_SUMMARY`). `--artifacts-all` does it for every test. `simshot artifacts collect DIR` does the same
   for a phone at any time.
-- `agent-sim env` sets appearance, language and region, time zone, text size, status bar, location, permissions and
+- `simshot env` sets appearance, language and region, time zone, text size, status bar, location, permissions and
   the keychain in one command (`--restart` reboots the phone for a new time zone). The phone's clock cannot be set:
   it reads the machine's time and x86Sim has no override.
-- `agent-sim snapshot-phone save|restore|list|delete` saves a phone (apps, data, settings) as a copy made with x86Sim's
-  `clone` while it is off (about 15 s) and makes a phone that copy again; `agent-sim up --snapshot NAME` and
-  `agent-sim test --snapshot NAME` start from one.
-- `agent-sim screenshot --compare BASELINE.png` compares the screen with a baseline and exits 1 when more than
+- `simshot snapshot-phone save|restore|list|delete` saves a phone (apps, data, settings) as a copy made with x86Sim's
+  `clone` while it is off (about 15 s) and makes a phone that copy again; `simshot up --snapshot NAME` and
+  `simshot test --snapshot NAME` start from one.
+- `simshot screenshot --compare BASELINE.png` compares the screen with a baseline and exits 1 when more than
   `--tolerance` percent of the pixels differ (`--threshold` per channel, `--mask` for regions to leave out, `--diff`
   for an image of what changed, `--update` to write a missing baseline).
 - A GitHub Action (`uses: Developing-Gamer/agent-sim@main`) installs agent-sim, caches the iOS runtime, x86Sim and the
@@ -103,26 +113,26 @@
 - New setups use x86Sim 0.8.1 (from 0.7.3). Its own translator already has what `patches/x86sim` fixed (web workers
   work unpatched), so setup now uses it as it is. x86Sim 0.8 gives freed guest memory back to the machine, and it
   copies a frame into the ring only for a reader that asks.
-- agent-sim asks x86Sim for frames when it reads the ring (`want_ns`, ring version 3 and up): screenshots, `record`,
+- simshot asks x86Sim for frames when it reads the ring (`want_ns`, ring version 3 and up): screenshots, `record`,
   `snapshot`'s settling and `serve` would see a screen up to a second old, and a recording one frame a second,
   from a phone on 0.8 without it.
-- `agent-sim setup --fidelity compact` makes a phone that draws the iPhone 17 Pro's 402x874 points at 1x, a quarter of
+- `simshot setup --fidelity compact` makes a phone that draws the iPhone 17 Pro's 402x874 points at 1x, a quarter of
   fast's pixels: six of them playing a game at once ran at 27 frames per second each on one 8-vCPU VM, against 17 at 2x
-  (docs/BENCHMARKS.md). `AGENT_SIM_SERVICES=min` starts only sleepd on top of x86Sim's slim list (Safari and Settings
+  (docs/BENCHMARKS.md). `SIMSHOT_SERVICES=min` starts only sleepd on top of x86Sim's slim list (Safari and Settings
   open; Photos and Wallet do not).
 - `scripts/pool.sh up N` makes the phones as copies of one prepared phone (`x86sim clone`, about 15 s each) instead
-  of running setup for each; `AGENT_SIM_POOL_CLONE=0` brings the old way back.
+  of running setup for each; `SIMSHOT_POOL_CLONE=0` brings the old way back.
 - Phones start with their open-files limit raised to the hard one: since x86Sim 0.8 every thread of a phone process
   keeps a dup'ed socket at fd 1001 or above, a user unit starts at 1024, and the 24th thread of `launchd_sim` died
   ("Failed to create socket", SIGABRT), so no phone drew a frame.
 - `phone.sh wait` checks that the touch socket (simhid) accepts connections once the home screen is up and restarts the
   phone once when it does not (one phone in eight on a cold pool start came up without it, and every touch failed);
-  `agent-sim`'s touch client also retries a missing socket for a second. `add-1x-type.py` exits with an error, and
+  `simshot`'s touch client also retries a missing socket for a second. `add-1x-type.py` exits with an error, and
   `phone.sh` stops with a message, when an x86Sim release's device list no longer has the iPhone 17 Pro it copies.
 - Tested on x86Sim 0.8.1: phones boot under umask 002 and launch and snapshot Safari, Settings, Maps, Photos and
-  Files without the per-app code caches, so the umask 022 and `AGENT_SIM_JIT_LIVE` workarounds are needed only on
+  Files without the per-app code caches, so the umask 022 and `SIMSHOT_JIT_LIVE` workarounds are needed only on
   0.7.x (0.7.5 and 0.8.0 fixed them in x86Sim). They stay on by default: the benchmarks ran with them.
-- `agent-sim test` (and the MCP tool `test`) runs XCTest and XCUITest bundles on the phone through x86Sim 0.7's
+- `simshot test` (and the MCP tool `test`) runs XCTest and XCUITest bundles on the phone through x86Sim 0.7's
   `x86sim test`: an `.xctestrun` from `xcodebuild build-for-testing`, an app's unit tests, logic tests, a UI test
   runner with its app, or a Swift package; `--only-testing`, `--skip-testing`, `--junit`. Exit status 0 when every
   test passed, 1 when one failed, 2 when nothing could run. XCTest's frameworks come from Xcode, which x86Sim sets up
@@ -135,7 +145,7 @@
 - Earlier setups use x86Sim 0.7.3 (from 0.5.3): about half the memory per phone, native fast and high fidelity
   (`x86sim fidelity`, so no "(at 2x)" device type is added, and a phone made for an older release is moved to the new
   setting when setup runs again), and its own XCUITest runs (`x86sim test`). Machines set up earlier keep the release
-  they have until `agent-sim setup` runs.
+  they have until `simshot setup` runs.
 - Phones boot under a umask of 0002 (Ubuntu's default for a user with their own group): x86Sim 0.7.2 and later made the
   container's system daemons folder group-writable there, and Darling's launchd then started none of them, so the
   phone never drew a frame. Phones and setup now run with umask 022, and older prefixes are repaired.
@@ -146,7 +156,7 @@
   at the first slow answer.
 - Setup fetches dynarmic only when one of x86Sim's translator patches applies, so a release that includes them all no
   longer fails there.
-- `agent-sim doctor` checks what a phone needs on this machine (Linux x86-64, memory, user namespaces, the systemd
+- `simshot doctor` checks what a phone needs on this machine (Linux x86-64, memory, user namespaces, the systemd
   user session, curl, tar, python3, ffmpeg, a Vulkan driver, x86Sim, the hooks, the iOS runtime, the phone and whether
   SpringBoard answers) and says what is missing, so a failed setup can be reported with something to go on.
 - Sign in with Apple reaches Apple's own sheet (or its "Sign in to your Apple Account" alert on a phone without one)
@@ -156,7 +166,7 @@
   Unicode normalization: the Files app and other Foundation-backed labels come decomposed (NFD), so a typed (NFC)
   `tap "Απολυτίκιο"` found nothing.
 - `install` takes an archive holding an .app (.tar.gz, .tgz, .tar, .zip), as EAS Build and CI artifacts come, and an
-  http(s) URL of any file it takes, so an EAS simulator build installs with `agent-sim install <artifact URL>`.
+  http(s) URL of any file it takes, so an EAS simulator build installs with `simshot install <artifact URL>`.
 - `files push PATH... [--to DIR]`, `files ls [DIR]` and `files rm PATH` (and the MCP tool `files`) put documents in the
   Files app's On My iPhone, list and remove them. Names are written decomposed (NFD), so files with accented or
   non-Latin names open; copied in by hand with the composed names Linux tools write, they were listed but "not found".
@@ -185,7 +195,7 @@
 - `snapshot` is no longer empty on a phone whose first-boot reset turned app accessibility off: every boot checks the
   two settings and turns them back on (issue #8).
 - `status` reports a phone whose SpringBoard does not answer as `hung`, and `snapshot` and x86Sim commands that time
-  out say so and that `agent-sim up` restarts it (issue #6).
+  out say so and that `simshot up` restarts it (issue #6).
 - `launch` waits out 1.5 s after `terminate` of the same app, and `launch --logs` stops a running app itself, so a
   quick relaunch does not die during startup (issue #6).
 - `location set|clear`, `addmedia`, `privacy grant|revoke|reset` and `push`, in the CLI and the MCP server.
@@ -198,7 +208,7 @@
 - `launch --env KEY=VALUE -- ARGS`, Return as a real key press in `type`, sign-in sheets in `snapshot`, and setup on
   Arch and Fedora.
 - New setups use x86Sim 0.5.3 (Arch and other distributions with libxml2 2.14 or later, correct thread CPU time).
-  A machine set up on an older release keeps using it until `agent-sim setup` runs again, which upgrades it.
+  A machine set up on an older release keeps using it until `simshot setup` runs again, which upgrades it.
 - `install` thins universal (x86_64 + arm64) simulator builds to arm64, so Flutter's and Xcode's default simulator
   builds launch.
 - `phone.sh` leaves `VK_ICD_FILENAMES` unset when lavapipe is not installed, so desktops use their GPU's driver.
@@ -214,7 +224,7 @@
 
 First release.
 
-- `agent-sim` command line: `setup`, `up`, `down`, `status`, `snapshot` (the screen as accessibility elements
+- `simshot` command line: `setup`, `up`, `down`, `status`, `snapshot` (the screen as accessibility elements
   with references), `tap`, `type`, `scroll`, `swipe`, `press`, `wait`, `screenshot`, `install` (.app, and .ipa
   device builds converted for the simulator), `uninstall`, `launch`, `terminate`, `apps`, `open`, `logs`, `pool`,
   `serve` (live H.264 view in a browser) and `mcp` (Model Context Protocol server).

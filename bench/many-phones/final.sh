@@ -2,18 +2,18 @@
 # final.sh before|after N ANIM TAG: boot N phones with the old defaults (before) or this branch (after, through
 # pool.sh), warm once, then three measured runs with ANIM phones animating
 mode=$1; n=$2; anim=$3; tag=$4
-export PATH=$PATH:~/.local/bin X86SIM_VERSION=0.8.1 AGENT_SIM_SERVICES=min LP_NUM_THREADS=2; umask 022
+export PATH=$PATH:~/.local/bin X86SIM_VERSION=0.8.1 SIMSHOT_SERVICES=min LP_NUM_THREADS=2; umask 022
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 SC=$HERE/../../scripts
 pkill -f "[b]ot.py"; $SC/pool.sh down >/dev/null 2>&1
 sudo dmesg -C
 if [ $mode = before ]; then
-  export AGENT_SIM_HOST_MEMORY=0
+  export SIMSHOT_HOST_MEMORY=0
   sudo swapoff /dev/zram0 2>/dev/null; echo 0 | sudo tee /sys/fs/cgroup/user.slice/memory.swap.max >/dev/null
   echo 1000 | sudo tee /sys/kernel/mm/ksm/pages_to_scan >/dev/null; echo 1 | sudo tee /sys/kernel/mm/ksm/run >/dev/null
   for i in $(seq 1 $n); do $SC/phone.sh start pool$i >/dev/null 2>&1; TIMEOUT=600 $SC/phone.sh wait pool$i 2>&1 | grep -v accessib; done
 else
-  grep -q zram0 /proc/swaps || sudo systemctl restart agent-sim-zram
+  grep -q zram0 /proc/swaps || sudo systemctl restart simshot-zram
   TIMEOUT=600 $SC/pool.sh up $n 2>&1 | grep -v accessib
   sleep 130
 fi

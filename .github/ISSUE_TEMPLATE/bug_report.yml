@@ -14,16 +14,16 @@ body:
     attributes:
       label: Steps to reproduce
       placeholder: |
-        agent-sim up
-        agent-sim launch com.example.app
-        agent-sim snapshot
+        simshot up
+        simshot launch com.example.app
+        simshot snapshot
     validations:
       required: true
   - type: textarea
     id: machine
     attributes:
       label: Machine
-      description: Output of `uname -a`, `lscpu | grep "Model name"`, `free -g | head -2` and `agent-sim --version`.
+      description: Output of `uname -a`, `lscpu | grep "Model name"`, `free -g | head -2` and `simshot --version`.
       render: text
     validations:
       required: true
@@ -31,5 +31,5 @@ body:
     id: logs
     attributes:
       label: Logs
-      description: For an app problem, `agent-sim logs <bundle id>`; for a boot problem, `journalctl --user -u agent-sim-phone-p -n 100`.
+      description: For an app problem, `simshot logs <bundle id>`; for a boot problem, `journalctl --user -u simshot-phone-p -n 100`.
       render: text

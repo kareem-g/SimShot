@@ -1,6 +1,6 @@
-name: agent-sim
+name: simshot
 description: Boot iOS simulators on a Linux runner (x86Sim, no Mac, no KVM) for UI tests and agents.
-author: Developing-Gamer
+author: kareem-g
 branding:
   icon: smartphone
   color: gray-dark
@@ -12,9 +12,9 @@ inputs:
   fidelity:
     description: fast (2x, reduced effects), compact (1x, for many phones) or high (3x, every effect).
     default: fast
-  agent-sim-version:
+  simshot-version:
     description: >
-      source builds agent-sim from this action's checkout, so the binary always matches the scripts (needs Rust;
+      source builds simshot from this action's checkout, so the binary always matches the scripts (needs Rust;
       a few minutes). latest or a tag (v0.2.0) downloads a release instead.
     default: source
   x86sim-version:
@@ -37,10 +37,10 @@ inputs:
 
 outputs:
   devices:
-    description: The booted phones, comma-separated (pool1,pool2,...), for `agent-sim test --devices` or --device.
+    description: The booted phones, comma-separated (pool1,pool2,...), for `simshot test --devices` or --device.
     value: ${{ steps.boot.outputs.devices }}
   device:
-    description: The first phone (AGENT_SIM_DEVICE is set to it for later steps).
+    description: The first phone (SIMSHOT_DEVICE is set to it for later steps).
     value: ${{ steps.boot.outputs.device }}
   cache-hit:
     description: Whether the runtime came from the cache.
@@ -57,7 +57,7 @@ runs:
         RUNTIME: ${{ inputs.runtime-build }}
         FIDELITY_IN: ${{ inputs.fidelity }}
       run: |
-        [ "$(uname -s)-$(uname -m)" = Linux-x86_64 ] || { echo "::error::agent-sim runs on x86-64 Linux runners (ubuntu-24.04)"; exit 1; }
+        [ "$(uname -s)-$(uname -m)" = Linux-x86_64 ] || { echo "::error::simshot runs on x86-64 Linux runners (ubuntu-24.04)"; exit 1; }
         if [ -n "$DATA_DIR" ]; then
           sudo mkdir -p "$DATA_DIR"
           sudo chown "$(id -u):$(id -g)" "$DATA_DIR"
@@ -69,10 +69,10 @@ runs:
           echo "FIDELITY=$FIDELITY_IN"
         } >> "$GITHUB_ENV"
 
-    - name: Install agent-sim
+    - name: Install simshot
       shell: bash
       env:
-        VERSION: ${{ inputs.agent-sim-version }}
+        VERSION: ${{ inputs.simshot-version }}
       run: '"$GITHUB_ACTION_PATH/scripts/ci-action.sh" install "$VERSION"'
 
     - name: Cache paths

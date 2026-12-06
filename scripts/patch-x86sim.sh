@@ -13,7 +13,7 @@
 set -Eeuo pipefail
 
 X86SIM_VERSION=${X86SIM_VERSION:-0.8.1}
-ROOT=${AGENT_SIM_HOME:-$HOME/.local/share/agent-sim}
+ROOT=${SIMSHOT_HOME:-$HOME/.local/share/simshot}
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 PATCHES=$HERE/../patches/x86sim
 SRC=$ROOT/src/x86sim-$X86SIM_VERSION
@@ -61,7 +61,7 @@ restore() {
 	return 0
 }
 # Records next to each file which patches it holds (the sha of the patch files; also when none applied): a copy of
-# x86Sim restored from a cache (agent-sim's GitHub Action) carries it, and nothing is rebuilt
+# x86Sim restored from a cache (simshot's GitHub Action) carries it, and nothing is rebuilt
 mark() {
 	local sha=$1 f sudo_
 	shift
@@ -152,7 +152,7 @@ apply_patches() {
 if [ ${#JIT_PATCHES[@]} -gt 0 ]; then
 	applied=$(apply_patches "$SRC" "${JIT_PATCHES[@]}")
 	if [ "$applied" = 0 ]; then
-		echo "patch-x86sim.sh: x86Sim $X86SIM_VERSION needs none of agent-sim's translator fixes; using its own translator"
+		echo "patch-x86sim.sh: x86Sim $X86SIM_VERSION needs none of simshot's translator fixes; using its own translator"
 		restore "${LIBS[@]}"
 	else
 		# the translator builds against dynarmic
@@ -187,7 +187,7 @@ if [ ${#DS_PATCHES[@]} -gt 0 ]; then
 	applied=$(apply_patches "$DS_SRC" "${DS_PATCHES[@]}")
 	mkdir -p "$DBUILD"
 	if [ "$applied" = 0 ]; then
-		echo "patch-x86sim.sh: x86Sim $X86SIM_VERSION needs none of agent-sim's server fixes; using its own darlingserver"
+		echo "patch-x86sim.sh: x86Sim $X86SIM_VERSION needs none of simshot's server fixes; using its own darlingserver"
 		restore "${SERVERS[@]}"
 	else
 		# configured as x86Sim's release build configures Darling (less its Objective-C flag, which the distribution's

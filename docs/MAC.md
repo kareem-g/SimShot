@@ -1,12 +1,12 @@
 # A real Mac next to the phones
 
-`agent-sim mac` runs a real macOS 26 (Tahoe) VM on the same x86-64 Linux host as the x86Sim phones, so an agent can
+`simshot mac` runs a real macOS 26 (Tahoe) VM on the same x86-64 Linux host as the x86Sim phones, so an agent can
 also use Xcode, `xcodebuild` and Apple's own iOS Simulator when it needs them. It needs no GPU: macOS draws with Metal
 on a paravirtual Apple GPU, which runs on the host's Vulkan driver, and on a host without a GPU that is Mesa's
 lavapipe on the CPU. A host with a GPU uses it automatically.
 
 **Inspired by [macbox](https://github.com/0xdaniell/macbox)** by 0xdaniell, which showed that macOS 26 with Xcode
-and the Simulator runs well on Linux on Reims vGPU. agent-sim's implementation is its own (none of macbox's code or
+and the Simulator runs well on Linux on Reims vGPU. simshot's implementation is its own (none of macbox's code or
 text is here; macbox's license is PolyForm Noncommercial) and goes further in three places: no GPU is needed, the
 install has no human steps, and Macs are copy-on-write clones of one installed disk.
 
@@ -20,18 +20,18 @@ install has no human steps, and Macs are copy-on-write clones of one installed d
 On Ubuntu 24.04 with KVM (nested KVM on a cloud VM), 8 CPUs, 16 GB of memory and about 60 GB free:
 
 ```sh
-agent-sim mac doctor        # what the host has and lacks
-agent-sim mac build         # QEMU with Reims vGPU, reims-ctl, reims-util, tesseract (7.5 minutes here)
-agent-sim mac install       # macOS 26 from Apple's recovery image to a golden disk, no clicks (asks you once to
+simshot mac doctor        # what the host has and lacks
+simshot mac build         # QEMU with Reims vGPU, reims-ctl, reims-util, tesseract (7.5 minutes here)
+simshot mac install       # macOS 26 from Apple's recovery image to a golden disk, no clicks (asks you once to
                             # confirm Apple's licenses; --accept-apple-licenses where nobody can type)
-agent-sim mac create m1     # a Mac: a copy-on-write overlay of the golden disk
-agent-sim mac -m m1 up      # boots it and waits for SSH
-agent-sim mac -m m1 ssh sw_vers
+simshot mac create m1     # a Mac: a copy-on-write overlay of the golden disk
+simshot mac -m m1 up      # boots it and waits for SSH
+simshot mac -m m1 ssh sw_vers
 ```
 
 ## Commands
 
-Every command takes `-m NAME` (or `$AGENT_SIM_MAC`; the default Mac is `mac`).
+Every command takes `-m NAME` (or `$SIMSHOT_MAC`; the default Mac is `mac`).
 
 | Command | What it does |
 |---|---|
@@ -51,51 +51,51 @@ Every command takes `-m NAME` (or `$AGENT_SIM_MAC`; the default Mac is `mac`).
 | `checkpoint save\|load\|list\|delete NAME` | QEMU's savevm/loadvm memory snapshots, on a Mac made with `--checkpoints` (Reims's device blocks them) |
 | `provision` | Sets macOS up for agents (below); the install runs it |
 | `xcode PATH.xip` | Installs Xcode from a `.xip` you downloaded, accepts its license, runs its first launch, downloads the iOS runtime |
-| `sims pool [N] \| list \| down` | N simulators named `agent-sim 1..N` on the newest runtime, booted |
+| `sims pool [N] \| list \| down` | N simulators named `simshot 1..N` on the newest runtime, booted |
 
 ## The phone commands on a Mac's Simulator
 
-A device named `mac:SIMULATOR` or `mac:MAC/SIMULATOR` sends agent-sim's phone commands to Apple's Simulator in a Mac
+A device named `mac:SIMULATOR` or `mac:MAC/SIMULATOR` sends simshot's phone commands to Apple's Simulator in a Mac
 instead of to x86Sim:
 
 ```sh
-agent-sim mac -m m1 sims pool 2
-agent-sim -d 'mac:m1/agent-sim 1' launch com.apple.Preferences
-agent-sim -d 'mac:m1/agent-sim 1' snapshot
-agent-sim -d 'mac:m1/agent-sim 1' tap @e2
+simshot mac -m m1 sims pool 2
+simshot -d 'mac:m1/simshot 1' launch com.apple.Preferences
+simshot -d 'mac:m1/simshot 1' snapshot
+simshot -d 'mac:m1/simshot 1' tap @e2
 ```
 
 The seam is the device name: `main.rs` hands every command for a `mac:` device to `mac::sim::phone_command` before
 x86Sim is looked for, and that maps it onto the Mac over SSH: `xcrun simctl` for apps, the screen, recording,
 appearance, location, privacy, push, the status bar and the clipboard; `xcodebuild test-without-building` for
 `test --xctestrun`; and [agent-device](https://github.com/callstack/agent-device) (MIT) for the accessibility tree
-and touches, whose snapshot becomes agent-sim's own (`@e` references, the same text format and JSON). The MCP server
+and touches, whose snapshot becomes simshot's own (`@e` references, the same text format and JSON). The MCP server
 is the next step: its tools call the same per-command functions, so `mcp.rs` can route a `mac:` device the same way.
 None of this has run yet: it needs Xcode, which needs an Apple Account to download.
 
 ## How the install works, with no clicks
 
 1. **Make.** `reims-ctl create` downloads macOS's recovery image from Apple (through reims-util) and makes the VM's
-   OpenCore image, which carries Reims vGPU's guest kexts, and OVMF. agent-sim takes those files into a Mac of its
+   OpenCore image, which carries Reims vGPU's guest kexts, and OVMF. simshot takes those files into a Mac of its
    own: the disk on SATA (the installer finds no disk on NVMe), OVMF's variables as qcow2, OpenCore's boot menu
    turned on (five seconds, edited in the image's `config.plist` with mtools), and a 32 MB FAT volume named
-   `AGENTSIM`, the seed, with agent-sim's scripts, the user's name and password, and its SSH public key.
-2. **Recovery.** QEMU boots; agent-sim reads the screen with OCR every 10 s until Recovery's window shows, clicks
-   **Utilities**, then **Terminal**, and types one line: `bash /Volumes/AGENTSIM/recovery.sh`. It erases the largest
+   `SIMSHOT`, the seed, with simshot's scripts, the user's name and password, and its SSH public key.
+2. **Recovery.** QEMU boots; simshot reads the screen with OCR every 10 s until Recovery's window shows, clicks
+   **Utilities**, then **Terminal**, and types one line: `bash /Volumes/SIMSHOT/recovery.sh`. It erases the largest
    disk as APFS and runs Apple's `startosinstall --agreetolicense --nointeraction`, logging to the seed, which
-   agent-sim reads from the host with mtools.
-3. **Install.** The installer downloads macOS from Apple and restarts the VM a few times; agent-sim keeps a screenshot
+   simshot reads from the host with mtools.
+3. **Install.** The installer downloads macOS from Apple and restarts the VM a few times; simshot keeps a screenshot
    a minute in the Mac's `install-screens/` until Setup Assistant's first screen shows.
 4. **Recovery again.** The installer moves whatever was on the volume before into `/Previous Content`, so the
-   first-boot job cannot ride along from step 2 (tried: it ends up there). agent-sim restarts into the installer's
+   first-boot job cannot ride along from step 2 (tried: it ends up there). simshot restarts into the installer's
    Recovery from OpenCore's menu (it finds the entry by its label and moves the highlight, which it reads from the
    tile's colour, with the arrow keys), and `recovery2.sh` puts a LaunchDaemon on the Data volume (found by its APFS
-   role), sets `METAL_ERROR_MODE=5`, and restarts; agent-sim picks "Macintosh HD" in the menu.
+   role), sets `METAL_ERROR_MODE=5`, and restarts; simshot picks "Macintosh HD" in the menu.
 5. **First boot.** The LaunchDaemon makes the user (`sysadminctl`, an administrator), installs the SSH key, turns on
    Remote Login, writes passwordless sudo, marks the system Setup Assistant done, turns on automatic login, removes
    itself and the password, and restarts. SSH answered 46 s after the restart.
 6. **Desktop.** macOS 26 still runs the user's own Setup Assistant at the first login, whatever the preference keys
-   say, and quitting it logs the user out. So agent-sim writes the keys macOS 26.7 writes as each screen is passed
+   say, and quitting it logs the user out. So simshot writes the keys macOS 26.7 writes as each screen is passed
    (`skip-setup.sh`, read from a Mac that went through them), restarts once, and clicks through what is left:
    by the buttons' text where OCR reads it, and where it does not (dark text on light-grey buttons over Setup
    Assistant's grey bar), at the button's place in the 800 by 600 point panel, which is always centred: the forward
@@ -103,7 +103,7 @@ None of this has run yet: it needs Xcode, which needs an Apple Account to downlo
    in Later in Settings) and on FileVault's offer (Not Now). It answers the age range ("18 or older"), unlocks the
    screen with the password when it locked, and wakes a sleeping display with `caffeinate -u` over SSH. The desktop
    counts as up when the user owns the console, the Dock runs, no Setup Assistant does and the screen is unlocked.
-7. **Provision** ([crates/agent-sim/src/mac/provision.sh](../crates/agent-sim/src/mac/provision.sh)): no sleep of any
+7. **Provision** ([crates/simshot/src/mac/provision.sh](../crates/simshot/src/mac/provision.sh)): no sleep of any
    kind, no screen saver, Spotlight indexing off, automatic updates off, reduced transparency and motion,
    `DevToolsSecurity` on and the user in `_developer`, FileVault off, automatic login, and the Command Line Tools
    through `softwareupdate` (git, clang, make).
@@ -122,9 +122,9 @@ command line uses a GPU where there is one.
 - **Linux 7.2.** Reims (its QEMU device and reims-ctl) refuses kernels before 7.2: before 7.2 a udmabuf over large
   folios has a malformed scatter table, and an AMD GPU's import of it binds the wrong pages of the guest's memory
   (Reims issue 185). That is a GPU's DMA import. Lavapipe does not import the dma-buf into a device; it maps guest
-  memory on the CPU. agent-sim patches Reims's QEMU at build time
+  memory on the CPU. simshot patches Reims's QEMU at build time
   ([patches/reims-qemu](../patches/reims-qemu/0001-kernel-floor-off-for-cpu-vulkan.patch), GPL-2.0-or-later like
-  QEMU) so the floor is skipped when `AGENT_SIM_MAC_KERNEL_FLOOR=off`, and sets that only when the host's Vulkan
+  QEMU) so the floor is skipped when `SIMSHOT_MAC_KERNEL_FLOOR=off`, and sets that only when the host's Vulkan
   device is a CPU one and the kernel is older than 7.2. Measured: Recovery, and macOS 26.7.3's desktop with Metal 3,
   run on Ubuntu 24.04's 6.8 kernel with lavapipe. With a GPU on an older kernel, `doctor` warns and the floor stays.
 - **`/dev/udmabuf`.** Reims maps the guest's IOSurfaces in place through udmabuf; without it, it takes a mapping per
@@ -137,23 +137,23 @@ command line uses a GPU where there is one.
 
 The guest sees `Skylake-Client-noTSX-IBRS` with `vendor=GenuineIntel` (`kvm=on,+invtsc,vmware-cpuid-freq=on`), as
 reims-ctl uses: a model XNU knows, with no AVX-512, whose register state XNU saves at Intel's offsets only. On a host
-with AVX-512 (the Boat VM's EPYC) agent-sim adds Reims's `x-avx512-xstate=on`, as reims-ctl does there. QEMU drops
+with AVX-512 (the Boat VM's EPYC) simshot adds Reims's `x-avx512-xstate=on`, as reims-ctl does there. QEMU drops
 features the host lacks (`check`): the Boat VM lacks `rdseed`, and macOS runs without it. OpenCore (reims-util's
 image) presents an iMac20,1.
 
 ## Golden image and clones
 
 Each install writes a new generation, `golden/<version>-<build>-<time>/` (the installed, provisioned disk, the OpenCore
-image, OVMF's code and variables, `golden.json`), and points `golden/current` at it. `agent-sim mac create` gives
+image, OVMF's code and variables, `golden.json`), and points `golden/current` at it. `simshot mac create` gives
 each Mac qcow2 overlays of the current generation's disk, OpenCore image and OVMF variables, so a new Mac costs well
 under a megabyte and writes only what it changes, and records the generation in its `mac.json`. The overlays name
 their base by its path, so a generation is never moved or rewritten: a newer install leaves older generations, and
-the Macs standing on them, as they are. `agent-sim mac golden list` shows the generations and the Macs on each;
+the Macs standing on them, as they are. `simshot mac golden list` shows the generations and the Macs on each;
 `golden delete NAME` refuses the current one and any a Mac still stands on.
 
 **Checkpoints (savevm/loadvm), measured.** Reims's device registers a migration blocker, so QEMU refuses `savevm` on
 a Mac with Metal ("Migration state blocked by reims-graphics-pci"). On VMware SVGA it refuses too, because of the
-CPU's invariant-TSC flag ("State blocked by non-migratable CPU device (invtsc flag)"). `agent-sim mac create NAME
+CPU's invariant-TSC flag ("State blocked by non-migratable CPU device (invtsc flag)"). `simshot mac create NAME
 --checkpoints` makes a Mac without both (SVGA, no `invtsc`): macOS boots and runs there, and checkpoints work. Such a
 Mac has no Metal, so it is for build and test work over SSH, not for the Simulator.
 
@@ -164,15 +164,15 @@ kernel 6.8, no `/dev/dri`, Mesa 25.2.8's lavapipe (LLVM 20), on 2026-12-02.
 
 | What | Result |
 |---|---|
-| `agent-sim mac build` (packages, Rust nightly, Reims's library, QEMU, reims-ctl, reims-util) | 7 min 21 s; about 10 GB (sources 5.8 GB, build cache 2.2 GB, toolchain 1.1 GB, installs 0.9 GB) |
-| `agent-sim mac doctor` | passes (one warning: no golden image yet) |
+| `simshot mac build` (packages, Rust nightly, Reims's library, QEMU, reims-ctl, reims-util) | 7 min 21 s; about 10 GB (sources 5.8 GB, build cache 2.2 GB, toolchain 1.1 GB, installs 0.9 GB) |
+| `simshot mac doctor` | passes (one warning: no golden image yet) |
 | macOS's recovery image and installer from Apple | 961 MB download, 2.7 GB raw installer image |
 | QEMU start to Recovery's window (Reims on lavapipe) | 31 s |
 | QEMU start to `recovery.sh` running (SVGA, OCR, Utilities, Terminal, typed command) | 70 s |
 | `startosinstall` to Setup Assistant (download and install of macOS 26.7.3, 25G342) | 37 min |
 | Second Recovery pass, the first-boot job, SSH | SSH 46 s after the restart into macOS |
 | Golden image | 37 GB qcow2 (macOS, the Command Line Tools for Xcode 26.6) |
-| `agent-sim mac create m1` | 36 ms; 596 KB on disk, 0.3 GB after its first boot to the desktop |
+| `simshot mac create m1` | 36 ms; 596 KB on disk, 0.3 GB after its first boot to the desktop |
 | Clone boot to SSH | 37 s on Reims, 38 s on SVGA, 25 s on SVGA without `invtsc` |
 | Metal | macOS reports "AMD - llvmpipe (LLVM 20.1.2, 256 bits)", **Metal 3**, 1920x1080 |
 | Frames on lavapipe | idle desktop: 21.9 screendumps/s; the aerial screen saver (video, decoded in software, composited with Metal): at least 9.3 distinct frames/s, measured as distinct screendumps (the dump rate, 14.4/s, bounds it); QEMU then uses 4.5 to 5.4 of the 8 cores |
@@ -210,43 +210,43 @@ step.
   waits more than 3 s with what the console last showed. That is why the install runs on SVGA. A desktop at rest reads
   back fine (21.9 dumps/s).
 - **Setup Assistant's buttons.** Tesseract does not read Setup Assistant's light-grey buttons on its grey bar, even
-  enlarged, thresholded or cropped; agent-sim clicks them by their place in the panel. A future macOS that moves them
+  enlarged, thresholded or cropped; simshot clicks them by their place in the panel. A future macOS that moves them
   needs that table changed.
 - **`sysadminctl` and FileVault.** The first-boot job's user has no secure token (sysadminctl logs error -14120), and
-  Setup Assistant's FileVault screen then never finishes; agent-sim declines FileVault there, and provisioning turns it
+  Setup Assistant's FileVault screen then never finishes; simshot declines FileVault there, and provisioning turns it
   off if it is on.
-- **The power button.** With a user logged in, macOS answers the power button with a dialog; `agent-sim mac down`
+- **The power button.** With a user logged in, macOS answers the power button with a dialog; `simshot mac down`
   shuts down over SSH first.
 
 ## Apple's licenses
 
-agent-sim is a tool; what it installs, and where, is up to you.
+simshot is a tool; what it installs, and where, is up to you.
 
-- **No Apple software or keys in agent-sim.** macOS's recovery image and installer come from Apple's servers onto your
-  machine, and Xcode is a `.xip` you download from Apple yourself. The key macOS asks the SMC for is not in agent-sim
-  either: `agent-sim mac build` fetches and builds reims-ctl, and agent-sim copies the key from its source into
-  `smc-key` in the Mac home (readable by you only) the first time a Mac starts; `AGENT_SIM_MAC_SMC_KEY` overrides it.
+- **No Apple software or keys in simshot.** macOS's recovery image and installer come from Apple's servers onto your
+  machine, and Xcode is a `.xip` you download from Apple yourself. The key macOS asks the SMC for is not in simshot
+  either: `simshot mac build` fetches and builds reims-ctl, and simshot copies the key from its source into
+  `smc-key` in the Mac home (readable by you only) the first time a Mac starts; `SIMSHOT_MAC_SMC_KEY` overrides it.
   CI runs [scripts/check-no-apple.sh](../scripts/check-no-apple.sh) on every change, which fails if the key, an Apple
   image or installer, or a VM disk is ever committed.
 - **You accept Apple's licenses, once.** Installing macOS accepts its license (`startosinstall --agreetolicense`) and
-  `mac xcode` accepts Xcode's (`xcodebuild -license accept`), so before either runs for the first time agent-sim shows
+  `mac xcode` accepts Xcode's (`xcodebuild -license accept`), so before either runs for the first time simshot shows
   Apple's terms and asks you to type `yes`, or to pass `--accept-apple-licenses`
-  (`AGENT_SIM_MAC_ACCEPT_APPLE_LICENSES=1`) where nobody can type. The answer is kept in
-  `apple-licenses-acknowledged` in the Mac home. An agent driving agent-sim should ask its user, not pass the flag
+  (`SIMSHOT_MAC_ACCEPT_APPLE_LICENSES=1`) where nobody can type. The answer is kept in
+  `apple-licenses-acknowledged` in the Mac home. An agent driving simshot should ask its user, not pass the flag
   for them.
 - **Apple's terms.** Apple's macOS license allows macOS in a virtual machine only on Apple-branded hardware, and
-  Xcode's allows it on Apple-branded computers; running them on other hardware is outside those terms. agent-sim also
+  Xcode's allows it on Apple-branded computers; running them on other hardware is outside those terms. simshot also
   runs on Apple hardware: Linux on an Intel Mac, with KVM. Read the licenses at https://www.apple.com/legal/sla/ and
   make sure your use complies; that is your responsibility.
 - **Don't share installed Macs.** A golden image or a Mac's disk is an installed copy of macOS (and Xcode, once added):
   keep it on your machines, and don't publish or sell it.
 
-agent-sim is not affiliated with or endorsed by Apple; macOS, Xcode and Metal are Apple's trademarks. If you hold rights
+simshot is not affiliated with or endorsed by Apple; macOS, Xcode and Metal are Apple's trademarks. If you hold rights
 in something in this repository and think it should not be here, open an issue and it will be looked at promptly.
 
 ## Credits and licenses
 
-agent-sim runs these as separate programs; it links none of them.
+simshot runs these as separate programs; it links none of them.
 
 | Project | What it does here | License |
 |---|---|---|

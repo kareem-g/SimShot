@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Turn a fresh Linux x86-64 machine into one that runs an iOS phone with x86Sim, set up the way agent-sim
+# Turn a fresh Linux x86-64 machine into one that runs an iOS phone with x86Sim, set up the way simshot
 # measured fastest. Re-runnable: each step skips what is already done.
 #
 #   scripts/setup-vm.sh
@@ -15,8 +15,8 @@
 #   FIDELITY=compact the same 402x874 points drawn at 1x ("iPhone 17 Pro (at 1x)"): a quarter of fast's pixels, so
 #                    about 1.5 times the frame rate when several phones animate at once (docs/BENCHMARKS.md). Text and
 #                    icons are coarser; the screen is what an agent sees when it asks for a screenshot.
-#   AGENT_SIM_PATCH_X86SIM=0   keep x86Sim's own translator and Darling server (skips the fixes in patches/x86sim)
-#   AGENT_SIM_HOST_MEMORY=0    leave swap alone (by default setup adds zram, compressed swap in RAM, and lets phones
+#   SIMSHOT_PATCH_X86SIM=0   keep x86Sim's own translator and Darling server (skips the fixes in patches/x86sim)
+#   SIMSHOT_HOST_MEMORY=0    leave swap alone (by default setup adds zram, compressed swap in RAM, and lets phones
 #                              use it; several phones on one machine need it, docs/BENCHMARKS.md)
 #
 # Apple's iOS runtime is downloaded from Apple onto this machine (about 8 GB) and never leaves it.
@@ -32,7 +32,7 @@ case $FIDELITY in
 high | fast | compact) ;;
 *) echo "setup-vm.sh: FIDELITY is fast, high or compact" >&2; exit 2 ;;
 esac
-ROOT=${AGENT_SIM_HOME:-$HOME/.local/share/agent-sim}
+ROOT=${SIMSHOT_HOME:-$HOME/.local/share/simshot}
 X=$ROOT/x86sim-$X86SIM_VERSION/AppRun
 DATA=${X86SIM_DATA:-${XDG_DATA_HOME:-$HOME/.local/share}/x86sim}
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
@@ -104,8 +104,8 @@ export DBUS_SESSION_BUS_ADDRESS=unix:path=$XDG_RUNTIME_DIR/bus
 # touches, which compressed swap in RAM (zram, zstd: about 4 to 1 here) keeps at a quarter of the size, with no disk
 # I/O. Some cloud images (Boat's among them) also forbid swap to every user service (user.slice MemorySwapMax=0): phones
 # then never swap however much swap there is, and with eight phones on 16 GB the kernel killed a phone in most runs.
-# AGENT_SIM_HOST_MEMORY=0 leaves the machine as it is.
-if [ "${AGENT_SIM_HOST_MEMORY:-1}" = 1 ]; then
+# SIMSHOT_HOST_MEMORY=0 leaves the machine as it is.
+if [ "${SIMSHOT_HOST_MEMORY:-1}" = 1 ]; then
 	log "Letting phones use compressed swap (zram)"
 	sudo=(sudo)
 	[ -t 0 ] || sudo=(sudo -n)
@@ -115,9 +115,9 @@ if [ "${AGENT_SIM_HOST_MEMORY:-1}" = 1 ]; then
 	fi
 	# half of RAM as zram (its pages take about an eighth of RAM once compressed), set up again at every boot
 	if ! grep -q '^/dev/zram' /proc/swaps; then
-		"${sudo[@]}" tee /usr/local/sbin/agent-sim-zram >/dev/null <<-'SH' &&
+		"${sudo[@]}" tee /usr/local/sbin/simshot-zram >/dev/null <<-'SH' &&
 		#!/bin/sh
-		# agent-sim: compressed swap in RAM for phones (scripts/setup-vm.sh)
+		# simshot: compressed swap in RAM for phones (scripts/setup-vm.sh)
 		grep -q '^/dev/zram' /proc/swaps && exit 0
 		modprobe zram num_devices=1 || exit 0
 		[ -e /sys/block/zram0 ] || exit 0
@@ -125,19 +125,19 @@ if [ "${AGENT_SIM_HOST_MEMORY:-1}" = 1 ]; then
 		echo "$(($(awk '/^MemTotal/{print $2}' /proc/meminfo) / 2))K" > /sys/block/zram0/disksize
 		mkswap /dev/zram0 >/dev/null && swapon -p 100 /dev/zram0
 		SH
-			"${sudo[@]}" chmod 755 /usr/local/sbin/agent-sim-zram &&
-			"${sudo[@]}" tee /etc/systemd/system/agent-sim-zram.service >/dev/null <<-'UNIT' &&
+			"${sudo[@]}" chmod 755 /usr/local/sbin/simshot-zram &&
+			"${sudo[@]}" tee /etc/systemd/system/simshot-zram.service >/dev/null <<-'UNIT' &&
 			[Unit]
-			Description=agent-sim: compressed swap in RAM (zram) for phones
+			Description=simshot: compressed swap in RAM (zram) for phones
 			[Service]
 			Type=oneshot
 			RemainAfterExit=yes
-			ExecStart=/usr/local/sbin/agent-sim-zram
+			ExecStart=/usr/local/sbin/simshot-zram
 			[Install]
 			WantedBy=multi-user.target
 			UNIT
 			"${sudo[@]}" systemctl daemon-reload &&
-			"${sudo[@]}" systemctl enable --now agent-sim-zram.service >/dev/null 2>&1 ||
+			"${sudo[@]}" systemctl enable --now simshot-zram.service >/dev/null 2>&1 ||
 			echo "setup-vm.sh: zram swap not set up (needs root and the zram module)" >&2
 	fi
 fi
@@ -159,8 +159,8 @@ if [ ! -x "$X" ]; then
 fi
 "$X" version
 
-if [ "${AGENT_SIM_PATCH_X86SIM:-1}" = 1 ]; then
-	log "Building x86Sim's translator and Darling server with agent-sim's fixes (patches/x86sim)"
+if [ "${SIMSHOT_PATCH_X86SIM:-1}" = 1 ]; then
+	log "Building x86Sim's translator and Darling server with simshot's fixes (patches/x86sim)"
 	# before pre-translating: the pre-translated image is tied to the translator build
 	"$HERE/patch-x86sim.sh"
 fi
@@ -267,11 +267,11 @@ aot_status() {
 	s=$("$X" aot --device "$DATA/var/device-a64-$DEVICE" status 2>/dev/null) || true
 	grep -m1 '^image ' <<<"$s" || true
 }
-trained=$DIR/.agent-sim-trained
-calm=$DIR/.agent-sim-settings-2
+trained=$DIR/.simshot-trained
+calm=$DIR/.simshot-settings-2
 # Reduce Transparency and Reduce Motion (fast only): blurs and long animations are the costliest things to draw on a
 # CPU. And app accessibility, as Accessibility Inspector turns it on in Apple's simulator: UIKit then describes every
-# control, which `agent-sim snapshot` reads.
+# control, which `simshot snapshot` reads.
 reduce_effects() {
 	local reduce=true
 	[ "$FIDELITY" = high ] && reduce=false
@@ -285,7 +285,7 @@ reduce_effects() {
 	done
 	touch "$calm"
 }
-granted=$DIR/.agent-sim-granted
+granted=$DIR/.simshot-granted
 # The built-in apps get their permissions up front, as on a phone that has been set up: otherwise their prompts
 # (location for Maps, contacts for Wallet...) show up, and x86Sim leaves them on screen over other apps. Apps you
 # install still ask.
@@ -340,7 +340,7 @@ fi
 status=$("$X" aot --device "$DATA/var/device-a64-$DEVICE" status 2>/dev/null) || true
 failed=$(awk 'match($0, /[0-9]+ failed/) { print substr($0, RSTART, RLENGTH) + 0; exit }' <<<"$status")
 if [ "${failed:-0}" -gt 300 ]; then
-	if [ -n "$(systemctl --user list-units 'agent-sim-phone-*' --state=active --no-legend 2>/dev/null)" ]; then
+	if [ -n "$(systemctl --user list-units 'simshot-phone-*' --state=active --no-legend 2>/dev/null)" ]; then
 		echo "setup-vm.sh: $failed chunks of the pre-translated image failed to build; stop the phones and run setup" \
 			"again to build them" >&2
 	else

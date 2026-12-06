@@ -97,7 +97,7 @@ published, from the ring's sequence number; mean of the six phones over 60 s, on
 | 0.8.1 with one of the six phones at 1x | 21 (all six) | 6.9 |
 | **0.8.1, all six at 1x (402×874)** | **26 (lowest second 22)** | **5.8** |
 | the same, with one ffmpeg recording the 3×2 mosaic | 24 (lowest second 19) | 6.4 |
-| all six at 1x, pre-translated image up to date (`aot update`), `AGENT_SIM_SERVICES=min` | 27 | |
+| all six at 1x, pre-translated image up to date (`aot update`), `SIMSHOT_SERVICES=min` | 27 | |
 | the same with `LP_NUM_THREADS=1` | 25 | |
 | the same with eight phones | about 17.5 | |
 | the same, game uncapped | 30 (mean; lowest tenth of seconds 23) | |
@@ -107,18 +107,18 @@ recording shows the phones at that size anyway. The step from 0.7.3 to 0.8.1 (10
 services to `sleepd` alone, which Safari needs; the two were not measured apart. Software drawing in backboardd (no
 Metal) was slower. A phone that animates costs far more than the at-rest figures above: darlingserver, mtlvk,
 WebContent, MobileSafari and backboardd together use about one core per phone, and the VM runs 130 000 to 220 000
-context switches a second. The 1x phones are `--fidelity compact` (a device type of agent-sim's own, "iPhone 17 Pro
+context switches a second. The 1x phones are `--fidelity compact` (a device type of simshot's own, "iPhone 17 Pro
 (at 1x)": the iPhone 17 Pro at 402×874, scale 1, added to x86Sim's `devicetypes-a64.json`). Six phones is the point
 where all of them stay smooth; eight dropped to about 17 (later measurements, below, put eight at 23 to 27 with a
 healthy pre-translated image).
 
 x86Sim 0.8 publishes a frame only for a reader that asks for it (the frame ring's `want_ns`, offset 48): a phone that
-nothing reads publishes one frame a second. agent-sim's readers ask; a tool that reads the ring itself must too
-(`crates/agent-sim/src/ring.rs`).
+nothing reads publishes one frame a second. simshot's readers ask; a tool that reads the ring itself must too
+(`crates/simshot/src/ring.rs`).
 
 ### Eight phones and more: a profile and what it changed (Boat `large`, 8 vCPU / 16 GB, AMD EPYC with AVX-512)
 
-The same game and bots as above (capped at 30 fps, compact 1x, `AGENT_SIM_SERVICES=min`, `LP_NUM_THREADS=2`), measured
+The same game and bots as above (capped at 30 fps, compact 1x, `SIMSHOT_SERVICES=min`, `LP_NUM_THREADS=2`), measured
 more carefully: each configuration boots its phones, plays one warm-up run that is thrown away (after a boot, Safari
 and SpringBoard translate their code live and the first minute is 2 to 6 fps slower), then three runs of 60 s, each
 with Safari started fresh. Frames per second are the bots' (frames seen from the ring), mean per phone over the
@@ -171,12 +171,12 @@ cores against 5.3 for six playing alone), most likely swapping in and out of zra
 
 The two changes kept:
 
-- **Compressed swap that phones can use** (`scripts/setup-vm.sh`, `AGENT_SIM_HOST_MEMORY`): Boat's image sets
+- **Compressed swap that phones can use** (`scripts/setup-vm.sh`, `SIMSHOT_HOST_MEMORY`): Boat's image sets
   `memory.swap.max=0` on `user.slice` at every boot, so phones could never swap and with eight phones the kernel
   killed one (SpringBoard or MobileSafari) in most sessions with 10 GB of swap free. Setup now adds zram (half of RAM,
   zstd, about 4 to 1 here: 5.9 GB of phone memory in 1.4 GB) and `phone.sh` lifts the cgroup limit when zram is on.
   A disk swap file instead let the kernel push 8.9 GB to disk and fps fell to 15.
-- **KSM slows down after the boots** (`scripts/pool.sh`, `AGENT_SIM_KSM_IDLE_SCAN=100`): ksmd at 1000 pages per 20 ms
+- **KSM slows down after the boots** (`scripts/pool.sh`, `SIMSHOT_KSM_IDLE_SCAN=100`): ksmd at 1000 pages per 20 ms
   used 0.15 to 0.3 of a core with eight phones; 100 pages keeps merging new pages and costs 0.02 to 0.05. In
   interleaved runs: 17.3 and 22.2 fps against 17.5 and 19.0 with the fast scan (a slow session); stopping KSM entirely
   gave 26.1 and 23.9 against 24.5 and 23.1. The CPU saving is certain; the fps gain (about 1.3) is within the noise
@@ -192,8 +192,8 @@ Tried and not kept (eight phones, interleaved with the default in the same sessi
 | EEVDF `base_slice_ns` 1 ms / 6 ms (default 2.8) | 22.4, 23.0 / 19.4, 19.6 against 24.5, 23.1 | shorter slices cost switches, longer ones latency |
 | WebContent without JavaScriptCore's JIT (`JSC_useJIT=0`, like V8's jitless) | 11.9, 16.9 fps against 19.0, 21.2; a JS-heavy page 690 to 740 ms against 320 to 370 (loops 5 times slower) | the game's JIT code is translated once and stays hot; the interpreter is slower |
 | The AOT image on 2 MB pages (`X86SIM_A64_AOT_HUGE=1`, `X86SIM_A64_THP=1`, a `huge=always` tmpfs at `/tmp/x86sim-a64-img`) | the copy was built (1744 MB on 2 MB pages) but no process mapped it: guest processes inherit `PR_SET_THP_DISABLE` and x86Sim's exception needs Linux 6.18 (the VM has 6.8); the 1.7 GB copy pushed two of eight phones into the OOM killer | needs a newer kernel; costs 1.7 GB of RAM |
-| App accessibility off | 19.9, 19.5 against 19.0, 17.5 | inside the noise, and `agent-sim snapshot` needs it on |
-| `AGENT_SIM_JIT_LIVE=0` (apps use the shared image instead of their own code caches) | 21.6 against about 21 (one run, one phone lost) | not shown to help; kept as is |
+| App accessibility off | 19.9, 19.5 against 19.0, 17.5 | inside the noise, and `simshot snapshot` needs it on |
+| `SIMSHOT_JIT_LIVE=0` (apps use the shared image instead of their own code caches) | 21.6 against about 21 (one run, one phone lost) | not shown to help; kept as is |
 | `LP_NUM_THREADS=1` | 25 against 27 (six phones, earlier) | slower frames |
 | CPU frequency governor | not available: the VM has no cpufreq | |
 
@@ -242,8 +242,8 @@ meanwhile wait for it.
 
 ## Fidelity: fast and high (Zen 5 EPYC 4585PX, 8 vCPU)
 
-`agent-sim setup --fidelity high` makes a phone that looks like Apple's simulator: the iPhone 17 Pro's own 3x and every
-visual effect. The default, fast, draws at 2x with Reduce Transparency and Reduce Motion on. `agent-sim effects
+`simshot setup --fidelity high` makes a phone that looks like Apple's simulator: the iPhone 17 Pro's own 3x and every
+visual effect. The default, fast, draws at 2x with Reduce Transparency and Reduce Motion on. `simshot effects
 full|reduced` switches the effects on an existing phone.
 
 | | fast (2x, effects reduced) | high (3x, all effects) |
@@ -263,7 +263,7 @@ High fidelity draws 2.25 times the pixels and every blur, so motion runs at half
 
 | Services | Boot | CPU at rest | Phone memory |
 |---|---|---|---|
-| `AGENT_SIM_SERVICES=lean`: slim + what the built-in apps need | 19 s | 0.45 cores | 1.2 GB |
+| `SIMSHOT_SERVICES=lean`: slim + what the built-in apps need | 19 s | 0.45 cores | 1.2 GB |
 | `apps` (default): + locationd and every on-demand service of x86Sim's standard list | 26–27 s | 0.6 cores | 1.5–1.6 GB |
 
 The first boot with the `apps` set does one-time work (Spotlight indexes the device) and runs busier for a minute or
@@ -299,9 +299,9 @@ The restored phone was the same running phone (the VM's uptime carried on, no bo
 its icons drawn. Compare a fresh VM: about half an hour of setup, then a boot. Boat's archive and resume keeps
 the disk but not memory: the phone boots again, and the resumed VM can land on a different CPU.
 
-## Streaming (`agent-sim serve`)
+## Streaming (`simshot serve`)
 
-`agent-sim encode-bench` times the browser stream on synthetic scrolling frames (and scores quality by decoding
+`simshot encode-bench` times the browser stream on synthetic scrolling frames (and scores quality by decoding
 them again). For the 2x phone at full size (804×1748):
 
 | | Before | After |

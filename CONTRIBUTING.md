@@ -1,6 +1,6 @@
 # Contributing
 
-agent-sim is early. Issues with a clear reproduction, benchmark results from new machine types and small focused pull
+simshot is early. Issues with a clear reproduction, benchmark results from new machine types and small focused pull
 requests are all welcome.
 
 ## Building

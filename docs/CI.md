@@ -1,20 +1,20 @@
-# agent-sim in CI
+# simshot in CI
 
 A UI test suite split across several iOS phones on one Linux machine, with a screenshot, a video and the screen's
 text for every failed test attached to the job. No Mac, no GPU, no KVM: x86Sim runs Apple's simulator runtime on
 ordinary x86-64 Linux.
 
 ```sh
-agent-sim pool up 3
-agent-sim test --xctestrun build/App.xctestrun --shards 3 --retry-failed 1 \
+simshot pool up 3
+simshot test --xctestrun build/App.xctestrun --shards 3 --retry-failed 1 \
   --artifacts out/ --junit out/junit.xml
 ```
 
 ```
 [pool2] Test Case '-[AppUITests.FeedTests testScroll]' passed (16.864 seconds).
 [pool1] Test Case '-[AppUITests.LoginTests testWrongPassword]' failed (19.400 seconds).
-agent-sim test: shard 1: pool1 died; replacing it
-agent-sim test: shard 1: running again on pool3
+simshot test: shard 1: pool1 died; replacing it
+simshot test: shard 1: running again on pool3
 ...
 shard  phone        tests  passed  failed  flaky  skipped  time
 1      pool3            5       4       1      0        0   140.0s  (pool1 died; run again on pool3)
@@ -70,17 +70,17 @@ jobs:
 
       - name: Run the UI tests on three phones
         run: |
-          agent-sim test --xctestrun build/App.xctestrun --shards 3 --retry-failed 1 \
-            --artifacts agent-sim-artifacts --junit agent-sim-artifacts/junit.xml
+          simshot test --xctestrun build/App.xctestrun --shards 3 --retry-failed 1 \
+            --artifacts simshot-artifacts --junit simshot-artifacts/junit.xml
 
       - uses: Developing-Gamer/agent-sim/cleanup@main
         if: always()
         with:
-          artifacts: agent-sim-artifacts
+          artifacts: simshot-artifacts
 ```
 
-The action (`action.yml`) installs agent-sim (built from the action's own checkout by default, so the binary and the
-scripts always match; `agent-sim-version: latest` downloads a release instead), restores the iOS runtime, x86Sim, its
+The action (`action.yml`) installs simshot (built from the action's own checkout by default, so the binary and the
+scripts always match; `simshot-version: latest` downloads a release instead), restores the iOS runtime, x86Sim, its
 pre-translated code and the prepared phone from the Actions cache, runs the setup (which skips what the cache
 restored), saves the cache before any phone boots, and boots `phones` phones as `pool1`..`poolN`.
 
@@ -88,7 +88,7 @@ restored), saves the cache before any phone boots, and boots `phones` phones as 
 |---|---|---|
 | `phones` | 1 | phones to boot |
 | `fidelity` | fast | fast (2x), compact (1x), high (3x, every effect) |
-| `agent-sim-version` | source | `source`, `latest` or a release tag |
+| `simshot-version` | source | `source`, `latest` or a release tag |
 | `x86sim-version` | 0.8.1 | |
 | `runtime-build` | 24B8117 | iOS 27.2 |
 | `cache` | true | keep the runtime and the prepared phone in the Actions cache |
@@ -97,7 +97,7 @@ restored), saves the cache before any phone boots, and boots `phones` phones as 
 | Output | |
 |---|---|
 | `devices` | the phones, `pool1,pool2,pool3` |
-| `device` | the first one; `AGENT_SIM_DEVICE` is set to it for later steps |
+| `device` | the first one; `SIMSHOT_DEVICE` is set to it for later steps |
 | `cache-hit` | whether the runtime came from the cache |
 
 **The cache is large.** The runtime is about 27 GB unpacked; with x86Sim, the pre-translated code and the phone the
@@ -110,7 +110,7 @@ last with `if: always()`: it adds each running phone's screenshot, UI snapshot a
 artifacts folder and stops the phones (`pool down`). On a self-hosted runner, stopping them matters: they keep
 running otherwise.
 
-`agent-sim test` writes its summary (the table, failed and flaky tests, links to their artifacts) to the job's page
+`simshot test` writes its summary (the table, failed and flaky tests, links to their artifacts) to the job's page
 through `$GITHUB_STEP_SUMMARY`.
 
 The same steps are a script, [scripts/ci-action.sh](../scripts/ci-action.sh), for other CI systems:
@@ -127,17 +127,17 @@ scripts/ci-action.sh cache-paths        # what to cache, and the keys
 
 ### GitLab CI
 
-A shell runner on an Ubuntu 24.04 VM (`tags: [agent-sim]`), where the setup stays between jobs:
+A shell runner on an Ubuntu 24.04 VM (`tags: [simshot]`), where the setup stays between jobs:
 
 ```yaml
 ui-tests:
-  tags: [agent-sim]
+  tags: [simshot]
   script:
     - scripts/ci-action.sh install latest
     - export PATH="$HOME/.local/bin:$PATH"
     - scripts/ci-action.sh prepare
     - scripts/ci-action.sh boot 3
-    - agent-sim test --xctestrun build/App.xctestrun --shards 3 --retry-failed 1
+    - simshot test --xctestrun build/App.xctestrun --shards 3 --retry-failed 1
         --artifacts artifacts --junit artifacts/junit.xml
   after_script:
     - export PATH="$HOME/.local/bin:$PATH"
@@ -167,14 +167,14 @@ jobs:
       - run: scripts/ci-action.sh install source
       - run: echo 'export PATH="$HOME/.local/bin:$PATH"' >> "$BASH_ENV"
       - restore_cache:
-          keys: [agent-sim-runtime-24B8117]
+          keys: [simshot-runtime-24B8117]
       - run: scripts/ci-action.sh prepare
       - save_cache:
-          key: agent-sim-runtime-24B8117
+          key: simshot-runtime-24B8117
           paths: [~/.local/share/x86sim/runtimes]
       - run: scripts/ci-action.sh boot 2
       - run: |
-          agent-sim test --xctestrun build/App.xctestrun --shards 2 --retry-failed 1 \
+          simshot test --xctestrun build/App.xctestrun --shards 2 --retry-failed 1 \
             --artifacts artifacts --junit artifacts/junit.xml
       - run:
           when: always
@@ -185,14 +185,14 @@ jobs:
           path: artifacts
 ```
 
-## `agent-sim test` for CI
+## `simshot test` for CI
 
-`agent-sim test` runs XCTest and XCUITest bundles through x86Sim's `x86sim test` (docs/PARITY.md). These options make
+`simshot test` runs XCTest and XCUITest bundles through x86Sim's `x86sim test` (docs/PARITY.md). These options make
 it a CI runner:
 
 | Option | |
 |---|---|
-| `--shards N` | split the run over N phones taken from the pool (`agent-sim pool take`), all at once, given back at the end |
+| `--shards N` | split the run over N phones taken from the pool (`simshot pool take`), all at once, given back at the end |
 | `--shard-by class\|bundle` | what stays on one phone: a test class (default), or a whole test target |
 | `--devices a,b,c` | these phones instead of the pool: a shard on each, unless `--shards` asks for fewer |
 | `--retry-failed N` | run failed tests again, up to N times, on the same phone; one that then passes is *flaky* |
@@ -223,13 +223,13 @@ The JUnit file has a suite per target and class. A flaky test passes, with a `<f
 attempt (as Maven Surefire writes them) and a `flaky` property; each test case has `shard`, `phone` and `attempts`
 properties; a shard that could not run is an `<error>` test case.
 
-Without `--shards`, `--retry-failed`, `--artifacts`, `--devices` or `--snapshot`, `agent-sim test` runs `x86sim test`
+Without `--shards`, `--retry-failed`, `--artifacts`, `--devices` or `--snapshot`, `simshot test` runs `x86sim test`
 directly as before.
 
 ## Artifacts
 
 With `--artifacts DIR`, each phone keeps its last 12 seconds of frames in memory while it tests (3 a second, at half
-size: about 50 MB a phone). When a test's failure line comes out of the run, agent-sim writes, right then:
+size: about 50 MB a phone). When a test's failure line comes out of the run, simshot writes, right then:
 
 ```
 DIR/
@@ -240,7 +240,7 @@ DIR/
     1-pool1/                   the first failure, on pool1
       screenshot.png           the screen at the failure
       video.mp4                the 12 seconds before it
-      snapshot.txt             the screen as text (agent-sim snapshot)
+      snapshot.txt             the screen as text (simshot snapshot)
       logs.txt                 the app's os_log and the report of its last run (a crash's cause and backtrace)
       device.txt               the phone: running or not, model, screen, orientation, running apps
     2-pool3/                   the same test failing again (a retry, or the shard re-run on another phone)
@@ -252,19 +252,19 @@ Failure lines are XCTest's (`Test Case '-[Class test]' failed`) and Swift Testin
 capture happens a moment after the failure, while the next test may already be starting; the video shows what led up
 to it.
 
-`agent-sim artifacts collect DIR [--bundle-id ID] [--video SECS]` writes the same for a phone at any time (screenshot,
+`simshot artifacts collect DIR [--bundle-id ID] [--video SECS]` writes the same for a phone at any time (screenshot,
 snapshot, state, an app's logs, and a recording of the next seconds) with its own index.html, for scripted UI checks
-that do not go through `agent-sim test`.
+that do not go through `simshot test`.
 
 ## A known starting state
 
-`agent-sim env` sets the phone up in one command:
+`simshot env` sets the phone up in one command:
 
 ```sh
-agent-sim env --appearance light --language en-US --locale en_US --timezone America/New_York \
+simshot env --appearance light --language en-US --locale en_US --timezone America/New_York \
   --content-size large --status-bar-time 9:41 --battery 100 --location 37.3349,-122.0090 \
   --grant photos=com.example.app --keychain-reset --restart
-agent-sim env      # prints the time zone, language, region and UI settings
+simshot env      # prints the time zone, language, region and UI settings
 ```
 
 | Setting | How |
@@ -272,7 +272,7 @@ agent-sim env      # prints the time zone, language, region and UI settings
 | appearance, status bar, location, permissions | at once, on the running phone |
 | text size (Dynamic Type), keychain | at once (`x86sim ui content_size`, `x86sim keychain reset`) |
 | time zone | at the next boot (`x86sim timezone`); `--restart` reboots the phone now |
-| language and region | each app at its next start (`x86sim locale`). Use `--restart` (or set them while the phone is off): set on a running phone, the region went back to the old one when the phone next stopped. With `--restart` agent-sim stops the phone, sets them and boots it |
+| language and region | each app at its next start (`x86sim locale`). Use `--restart` (or set them while the phone is off): set on a running phone, the region went back to the old one when the phone next stopped. With `--restart` simshot stops the phone, sets them and boots it |
 | **the clock** | **not possible**: the phone reads this machine's time, and x86Sim has no override. `--status-bar-time` fixes the time the status bar shows, which is what screenshots need; tests that depend on the date have to inject it in the app |
 
 ### Saved phones
@@ -281,25 +281,25 @@ A phone set up once (the app installed, signed in, settings made) can be saved a
 It is a copy made with x86Sim's `clone` while the phone is off (about 15 s, plus a boot):
 
 ```sh
-agent-sim -d pool1 install build/App.app
-agent-sim -d pool1 env --appearance light --status-bar-time 9:41 --grant photos=com.example.app
-agent-sim -d pool1 snapshot-phone save ready      # stops pool1, copies it, boots it again
-agent-sim snapshot-phone list
-agent-sim -d pool2 snapshot-phone restore ready    # pool2 becomes a copy of it, booted
-agent-sim -d pool2 up --snapshot ready             # the same
-agent-sim test ... --shards 3 --snapshot ready     # each shard's phone restored before its tests
-agent-sim snapshot-phone delete ready
+simshot -d pool1 install build/App.app
+simshot -d pool1 env --appearance light --status-bar-time 9:41 --grant photos=com.example.app
+simshot -d pool1 snapshot-phone save ready      # stops pool1, copies it, boots it again
+simshot snapshot-phone list
+simshot -d pool2 snapshot-phone restore ready    # pool2 becomes a copy of it, booted
+simshot -d pool2 up --snapshot ready             # the same
+simshot test ... --shards 3 --snapshot ready     # each shard's phone restored before its tests
+simshot snapshot-phone delete ready
 ```
 
 A saved phone is an x86Sim device named `snap-NAME`. Restoring deletes the phone and makes it again as a copy, so
-whatever the last run left behind is gone; with `--snapshot`, a replacement phone is restored too. `agent-sim erase`
+whatever the last run left behind is gone; with `--snapshot`, a replacement phone is restored too. `simshot erase`
 is the slow way to a clean phone (it runs the setup again).
 
 ## Visual regression
 
 ```sh
-agent-sim status-bar --time 9:41 --battery 100
-agent-sim screenshot --compare baselines/home.png --diff out/home-diff.png --mask 0,0,804,108
+simshot status-bar --time 9:41 --battery 100
+simshot screenshot --compare baselines/home.png --diff out/home-diff.png --mask 0,0,804,108
 ```
 
 ```
@@ -320,7 +320,7 @@ Baselines belong to one fidelity and model: a fast phone's screenshot is 804x174
 On an 8-vCPU, 16 GB Ubuntu 24.04 VM with x86Sim 0.8.1 and three pooled phones:
 
 - `--shards`, `--retry-failed` and `--artifacts` with a stand-in for `x86sim test` ([bench/fake-xctest.py](../bench/fake-xctest.py),
-  through `AGENT_SIM_TEST_RUNNER`) that drives the real phones (launches apps), prints XCTest's lines and writes
+  through `SIMSHOT_TEST_RUNNER`) that drives the real phones (launches apps), prints XCTest's lines and writes
   x86Sim's results.json: shards ran at once on pool phones; a phone stopped in the middle of a shard was noticed
   within seconds, replaced from the pool (or restarted in place when none was free) and the shard re-run; a test
   failing once was reported flaky; screenshots, 12-second videos, snapshots and device states were written at each
@@ -328,7 +328,7 @@ On an 8-vCPU, 16 GB Ubuntu 24.04 VM with x86Sim 0.8.1 and three pooled phones:
 - `env`, `snapshot-phone save|restore|list|delete`, `up --snapshot`, `screenshot --compare` and `artifacts collect`
   on real phones.
 - The splitting, merging, retries, flaky marking, phone replacement and JUnit output also have unit tests with fake
-  runners (crates/agent-sim/src/shard.rs).
+  runners (crates/simshot/src/shard.rs).
 - `action.yml` and `cleanup/action.yml` are checked by `.github/workflows/action.yml` (actionlint on the workflows, a
   metadata check, shellcheck, and `ci-action.sh` without a phone); `ci-action.sh prepare`, `boot`, `collect` and
   `down` ran on the VM.

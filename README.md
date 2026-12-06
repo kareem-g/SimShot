@@ -3,7 +3,7 @@
 **The ultimate tool for App Store screenshots — iPhone, iPad and iPhone Duo simulators on ordinary Linux machines.** No Mac, no GPU.
 
 > **SimShot is built on [agent-sim](https://github.com/Developing-Gamer/agent-sim) by [Developing-Gamer](https://github.com/Developing-Gamer).**
-> agent-sim is the iOS-simulator-on-Linux tool this project continues and rebrands for App Store screenshots. All credit for the simulator itself goes to them — SimShot adds the screenshot-first workflow, the iPad and iPhone Duo setup, and the GPU rendering notes. See [Credits](#credits).
+> simshot is the iOS-simulator-on-Linux tool this project continues and rebrands for App Store screenshots. All credit for the simulator itself goes to them — SimShot adds the screenshot-first workflow, the iPad and iPhone Duo setup, and the GPU rendering notes. See [Credits](#credits).
 
 <p align="center"><img src="docs/images/dino.gif" width="540" alt="The dino game in Safari on an iOS simulator running on a Linux VM, played by a script that reads the screen and taps"></p>
 
@@ -12,9 +12,9 @@
 <a href="https://github.com/Developing-Gamer/agent-sim/releases/download/v0.1.0/agent-sim-demo.mp4">An agent driving
 Settings and Safari</a></p>
 
-> **agent-sim is built on [x86Sim](https://github.com/x86sim/x86sim) by [designgears](https://github.com/designgears).**
-> x86Sim is what runs Apple's iOS simulator on Linux, and it has done that since its first release. agent-sim is the
-> agent layer on top of it. If agent-sim is useful to you, [star x86Sim](https://github.com/x86sim/x86sim) too.
+> **simshot is built on [x86Sim](https://github.com/x86sim/x86sim) by [designgears](https://github.com/designgears).**
+> x86Sim is what runs Apple's iOS simulator on Linux, and it has done that since its first release. simshot is the
+> agent layer on top of it. If simshot is useful to you, [star x86Sim](https://github.com/x86sim/x86sim) too.
 
 SimShot takes the iOS simulator that x86Sim runs on an x86-64 Linux VM and gives agents what they need to test iOS
 apps and capture App Store screenshots: install a universal `.ipa`, read the screen as text, tap, type, scroll,
@@ -26,7 +26,7 @@ Cursor, Codex, Muse and other agents.
 ## Devices at a glance
 
 Every device type SimShot supports, what it is for, and what is proven. All three are separate devices — pick
-one at a time with `-d NAME` (or `$AGENT_SIM_DEVICE`); they are never run as a set.
+one at a time with `-d NAME` (or `$SIMSHOT_DEVICE`); they are never run as a set.
 
 | Device | Model (ID) | Screen | App Store screenshot size | Status |
 |---|---|---|---|---|
@@ -43,7 +43,7 @@ screenshots are optional in App Store Connect: only capture them if the app targ
 **iPhone and iPad use the same iOS runtime. There is one download, not one per device.**
 
 - Runtime: **iOS 27.2 (build 24B8117)**, ~8.3 GB to download, **~27 GB unpacked**, at
-  `~/.local/share/x86sim/runtimes/ios-27.2-24B8117-arm64` (marker `.agent-sim-fetched-24B8117`).
+  `~/.local/share/x86sim/runtimes/ios-27.2-24B8117-arm64` (marker `.simshot-fetched-24B8117`).
 - The iPad runs on this exact runtime — no separate iPad iOS download, no second setup. Creating an iPad
   reuses the runtime already on disk.
 - The **only exception** is the iPhone Duo: it may need its own runtime build, **24B91016s** (also iOS 27.2,
@@ -57,53 +57,53 @@ On an x86-64 Linux machine with Ubuntu 24.04 (8+ CPUs, 16 GB of memory, 60 GB of
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/kareem-g/SimShot/main/install.sh | bash
-agent-sim setup      # once, about half an hour: x86Sim, Apple's iOS runtime (8 GB, from Apple), a first phone
-agent-sim up         # boot it: 12-30 s for an iPhone, depending on the CPU
-agent-sim snapshot
+simshot setup      # once, about half an hour: x86Sim, Apple's iOS runtime (8 GB, from Apple), a first phone
+simshot up         # boot it: 12-30 s for an iPhone, depending on the CPU
+simshot snapshot
 ```
 
-The binary is `~/.local/bin/agent-sim` and is not on the default PATH in non-interactive shells; prefix
+The binary is `~/.local/bin/simshot` and is not on the default PATH in non-interactive shells; prefix
 `export PATH=$HOME/.local/bin:$PATH`.
 
 > **Which install gives you what.** The one-line installer fetches the SimShot release (v0.2.0 and
 > later), which includes everything: iPhone, iPad, and the Duo additions (fold/hinge, display selection,
 > the browser preview's `--display`/`--view-only`). Building from a checkout with `cargo build --release`
-> gives you the same thing from source; use `target/release/agent-sim` (or copy it to
-> `~/.local/bin`). The installed copy at `~/.local/share/agent-sim/src/` is **not** a git checkout — there
+> gives you the same thing from source; use `target/release/simshot` (or copy it to
+> `~/.local/bin`). The installed copy at `~/.local/share/simshot/src/` is **not** a git checkout — there
 > is no `.git` there. To change the repo, clone it elsewhere and push from that checkout; do not edit the
 > installed copy as if it were the repo.
 
-From a checkout instead: `cargo build --release`, then `scripts/setup-vm.sh` and `target/release/agent-sim`.
+From a checkout instead: `cargo build --release`, then `scripts/setup-vm.sh` and `target/release/simshot`.
 
-`agent-sim setup --fidelity high --device hifi` adds a phone that looks exactly like Apple's simulator (3x, every
+`simshot setup --fidelity high --device hifi` adds a phone that looks exactly like Apple's simulator (3x, every
 blur and animation) for screenshots; the default (`fast`) draws at 2x with reduced effects and scrolls twice as
 fast. `--fidelity compact` draws at 1x for pools of many phones that animate at once (six at 27 fps on one 8-vCPU VM).
 
 ## Adding each device
 
-`agent-sim setup` is re-runnable: with `-d` it adds another device instead of redoing the first setup, and it
+`simshot setup` is re-runnable: with `-d` it adds another device instead of redoing the first setup, and it
 reuses the installed runtime (no new download expected). Verify the model list any time with
 `x86sim device models` (binary at `~/.local/share/x86sim/app/0.5.2/cli/x86sim`).
 
 ```sh
 # iPhone (the default first phone is `p`, iPhone 17 Pro)
-agent-sim setup -d p --model "iPhone 17 Pro"
+simshot setup -d p --model "iPhone 17 Pro"
 
 # iPhone, true 6.9" — pixel-exact 1320x2868 captures instead of upscales
-agent-sim setup -d pmax --model "iPhone 17 Pro Max"
+simshot setup -d pmax --model "iPhone 17 Pro Max"
 
 # iPhone, true 6.5" — pixel-exact 1242x2688 captures instead of resizes
-agent-sim setup -d p65 --model "iPhone 11 Pro Max"
+simshot setup -d p65 --model "iPhone 11 Pro Max"
 
 # iPad — exactly 2048x2732, the App Store iPad 13" size, no resize needed
-agent-sim setup -d ipad --model "iPad Pro (12.9-inch) (6th generation)"
+simshot setup -d ipad --model "iPad Pro (12.9-inch) (6th generation)"
 
 # iPhone Duo (foldable)
-agent-sim setup -d duo --model "iPhone Duo"
-agent-sim -d duo up
+simshot setup -d duo --model "iPhone Duo"
+simshot -d duo up
 ```
 
-Check what exists with `agent-sim status` (name, running/stopped, model ID):
+Check what exists with `simshot status` (name, running/stopped, model ID):
 
 ```
 p      stopped  iPhone18,1
@@ -133,13 +133,13 @@ slot — use a Pro Max device above when the 6.9" shot must be pixel-exact.
 The Duo is a separate device, used one at a time like the others. Full detail: [docs/DUO.md](docs/DUO.md).
 
 ```sh
-agent-sim -d duo fold            # hinge to 0° (closed)
-agent-sim -d duo unfold          # hinge to 180° (open flat)
-agent-sim -d duo hinge 90        # hinge to 90° over the default 600 ms
-agent-sim -d duo hinge           # read the hinge: 90.0° (partially open)
-agent-sim -d duo screenshot -o duo-outer.png               # display 1, the outer screen
-agent-sim -d duo screenshot --display 2 -o duo-inner.png   # display 2, the inner screen
-agent-sim -d duo tap --display 2 335 476                   # a point on the inner display
+simshot -d duo fold            # hinge to 0° (closed)
+simshot -d duo unfold          # hinge to 180° (open flat)
+simshot -d duo hinge 90        # hinge to 90° over the default 600 ms
+simshot -d duo hinge           # read the hinge: 90.0° (partially open)
+simshot -d duo screenshot -o duo-outer.png               # display 1, the outer screen
+simshot -d duo screenshot --display 2 -o duo-inner.png   # display 2, the inner screen
+simshot -d duo tap --display 2 335 476                   # a point on the inner display
 ```
 
 Proven live (2026-12-06): the Duo boots on the installed iOS 27.2 (24B8117) runtime — home screen after
@@ -159,11 +159,11 @@ x86sim runtime fetch 24B91016s   # only after the 24B8117 attempt actually fails
 
 | What | How | Size | Where it lands |
 |---|---|---|---|
-| The tool | `curl -fsSL https://raw.githubusercontent.com/kareem-g/SimShot/main/install.sh \| bash` — or build SimShot's additions from a checkout: `cargo build --release` | ~MBs | `~/.local/bin/agent-sim`, support files in `~/.local/share/agent-sim/src/` |
-| The iOS runtime | `agent-sim setup` (first run) — or directly: `x86sim runtime fetch 24B8117`; list what Apple offers: `x86sim runtime list ios` | ~8.3 GB down, ~27 GB unpacked | `~/.local/share/x86sim/runtimes/ios-27.2-24B8117-arm64` |
+| The tool | `curl -fsSL https://raw.githubusercontent.com/kareem-g/SimShot/main/install.sh \| bash` — or build SimShot's additions from a checkout: `cargo build --release` | ~MBs | `~/.local/bin/simshot`, support files in `~/.local/share/simshot/src/` |
+| The iOS runtime | `simshot setup` (first run) — or directly: `x86sim runtime fetch 24B8117`; list what Apple offers: `x86sim runtime list ios` | ~8.3 GB down, ~27 GB unpacked | `~/.local/share/x86sim/runtimes/ios-27.2-24B8117-arm64` |
 | The Duo runtime (only if needed) | `x86sim runtime fetch 24B91016s` | ~8.3 GB down, ~27 GB unpacked | `~/.local/share/x86sim/runtimes/ios-27.2-24B91016s-arm64` |
-| A device | `agent-sim setup -d NAME --model "MODEL"` (see [Adding each device](#adding-each-device)) | ~MBs of device data + a share of the JIT cache | `~/.local/share/x86sim/var/device-a64-NAME` |
-| An app | `agent-sim install App.ipa` (or a simulator `.app`, `.tar.gz`/`.zip`, or an http(s) URL of one) | the app | into the selected device |
+| A device | `simshot setup -d NAME --model "MODEL"` (see [Adding each device](#adding-each-device)) | ~MBs of device data + a share of the JIT cache | `~/.local/share/x86sim/var/device-a64-NAME` |
+| An app | `simshot install App.ipa` (or a simulator `.app`, `.tar.gz`/`.zip`, or an http(s) URL of one) | the app | into the selected device |
 
 Runtimes come straight from Apple (x86Sim's downloader reads the same catalogue Xcode reads) and are never
 part of this repository. No Apple ID is needed to fetch them.
@@ -172,8 +172,8 @@ part of this repository. No Apple ID is needed to fetch them.
 
 | Path | What it is |
 |---|---|
-| `~/.local/bin/agent-sim` | The CLI + MCP server binary |
-| `~/.local/share/agent-sim/src/` | Installed support files (scripts, hooks) — **not** a git checkout |
+| `~/.local/bin/simshot` | The CLI + MCP server binary |
+| `~/.local/share/simshot/src/` | Installed support files (scripts, hooks) — **not** a git checkout |
 | `~/.local/share/x86sim/` | x86Sim: `app/`, `runtimes/`, `var/`, `tools/`, `host/` |
 | `~/.local/share/x86sim/runtimes/ios-27.2-24B8117-arm64` | The one shared iOS runtime (iPhone + iPad) |
 | `~/.local/share/x86sim/var/device-a64-NAME` | One device: `model`, `name`, `runtime`, `capabilities.plist`, `sim.env`, `data/` |
@@ -186,52 +186,52 @@ part of this repository. No Apple ID is needed to fetch them.
 As an MCP server:
 
 ```sh
-claude mcp add agent-sim -- agent-sim mcp          # Claude Code
+claude mcp add simshot -- simshot mcp          # Claude Code
 ```
 
 ```json
-{ "mcpServers": { "agent-sim": { "command": "agent-sim", "args": ["mcp"] } } }
+{ "mcpServers": { "simshot": { "command": "simshot", "args": ["mcp"] } } }
 ```
 
 An agent on another machine (your laptop) runs the same server over SSH; MCP's stdio passes through unchanged:
 
 ```sh
-claude mcp add agent-sim -- ssh my-linux-vm agent-sim mcp
+claude mcp add simshot -- ssh my-linux-vm simshot mcp
 ```
 
 The tools are `snapshot`, `tap`, `type`, `scroll`, `swipe`, `press`, `launch`, `terminate`, `install`,
 `uninstall`, `apps`, `open_url`, `wait_for`, `screenshot` and `boot`, plus `fold`, `unfold` and `hinge`
 for the Duo, and `display` on `screenshot` and `tap` (1 outer, 2 inner). Actions answer with the screen
 that follows, so an agent sees the result of each step without asking again. For agents that work in a
-shell, [skills/agent-sim/SKILL.md](skills/agent-sim/SKILL.md) teaches the command line.
+shell, [skills/simshot/SKILL.md](skills/simshot/SKILL.md) teaches the command line.
 
-**Device selection gotcha:** an MCP server started without `-d` / `AGENT_SIM_DEVICE` silently drives the
-default phone. Select the device on every call (`agent-sim -d ipad <command>`) or set it once:
+**Device selection gotcha:** an MCP server started without `-d` / `SIMSHOT_DEVICE` silently drives the
+default phone. Select the device on every call (`simshot -d ipad <command>`) or set it once:
 
 ```sh
-export AGENT_SIM_DEVICE=ipad   # honored by all subcommands, including `mcp`
+export SIMSHOT_DEVICE=ipad   # honored by all subcommands, including `mcp`
 ```
 
 ## The command line
 
 ```sh
-agent-sim install MyApp.ipa        # a device build is converted for the simulator; a simulator .app works too
-agent-sim install https://expo.dev/artifacts/eas/<id>.tar.gz   # or an archive (.tar.gz, .zip) holding an .app, by path or URL
-agent-sim launch com.example.myapp
-agent-sim snapshot                 # the screen as text, one element per line (--json for frames, ids, states)
-agent-sim tap @e4                  # an element from the last snapshot; or: tap "Sign in"; or: tap 201 320
-agent-sim type "hello@example.com"
-agent-sim scroll down
-agent-sim wait "Welcome" --timeout 20
-agent-sim screenshot -o screen.png
-agent-sim press home
-agent-sim open https://example.com
+simshot install MyApp.ipa        # a device build is converted for the simulator; a simulator .app works too
+simshot install https://expo.dev/artifacts/eas/<id>.tar.gz   # or an archive (.tar.gz, .zip) holding an .app, by path or URL
+simshot launch com.example.myapp
+simshot snapshot                 # the screen as text, one element per line (--json for frames, ids, states)
+simshot tap @e4                  # an element from the last snapshot; or: tap "Sign in"; or: tap 201 320
+simshot type "hello@example.com"
+simshot scroll down
+simshot wait "Welcome" --timeout 20
+simshot screenshot -o screen.png
+simshot press home
+simshot open https://example.com
 ```
 
 `snapshot` reads the accessibility tree of the app in front, the web pages it shows, and SpringBoard, so system
 alerts, the home screen and the status bar are in it too. Out-of-process pickers (the photo picker) are read as
-`app <bundle> (modal PhotosPicker)`, and a locked phone reads `lock screen`. Every command takes `--device NAME`; `agent-sim --help`
-lists them all; `agent-sim doctor` says what is missing when a setup or a boot fails.
+`app <bundle> (modal PhotosPicker)`, and a locked phone reads `lock screen`. Every command takes `--device NAME`; `simshot --help`
+lists them all; `simshot doctor` says what is missing when a setup or a boot fails.
 
 The simulator controls Apple's `simctl` has are here too: `appearance dark`, `status-bar --time 9:41`, `clipboard [TEXT]`, `rotate right`, `orientation landscapeLeft`, `pinch`, `record -o video.mp4`, `erase`, `logs`, plus x86Sim's `location`, `push`, `privacy` and `addmedia`.
 `files push Scores/ --to Library`, `files ls` and `files rm` put documents in the Files app's On My iPhone for apps
@@ -246,7 +246,7 @@ Enterprise export, or build for the simulator.
 ## Watch it in a browser
 
 ```sh
-agent-sim serve --listen 0.0.0.0:7979
+simshot serve --listen 0.0.0.0:7979
 ```
 
 It prints a URL with an access token. The page streams the screen as H.264 over a WebSocket (decoded with
@@ -276,14 +276,14 @@ Services, service detail, Cart, booking, profile, chat, notifications, orders, o
 ## Many phones
 
 ```sh
-agent-sim pool up 3                # prepare and boot pool1..pool3
-phone=$(agent-sim pool take)       # a booted phone nobody else holds
-agent-sim --device "$phone" snapshot
-agent-sim pool release "$phone"    # it restarts in the background for the next taker
+simshot pool up 3                # prepare and boot pool1..pool3
+phone=$(simshot pool take)       # a booted phone nobody else holds
+simshot --device "$phone" snapshot
+simshot pool release "$phone"    # it restarts in the background for the next taker
 ```
 
 Phones share memory through the kernel's KSM: three take 6.8 GB together instead of 8.7 GB. `pool up` turns KSM on
-with sudo (it asks on a terminal; without one it needs a cached sudo, or skips KSM and says so; `AGENT_SIM_KSM=0`
+with sudo (it asks on a terminal; without one it needs a cached sudo, or skips KSM and says so; `SIMSHOT_KSM=0`
 leaves it off). On a cloud provider with VM memory snapshots, a booted phone can be saved and brought back running in
 about 20 seconds ([docs/BENCHMARKS.md](docs/BENCHMARKS.md)).
 
@@ -293,20 +293,20 @@ A UI suite split across several phones on one Linux machine, with a screenshot, 
 every failed test:
 
 ```sh
-agent-sim pool up 3
-agent-sim test --xctestrun build/App.xctestrun --shards 3 --retry-failed 1 --artifacts out/ --junit out/junit.xml
+simshot pool up 3
+simshot test --xctestrun build/App.xctestrun --shards 3 --retry-failed 1 --artifacts out/ --junit out/junit.xml
 ```
 
 Each shard runs on its own phone at once; a phone that dies or hangs is replaced and its shard run again; a test that
 passes on a retry is reported flaky; the JUnit file covers every shard; `out/index.html` shows each failure's
-screenshot and video. `agent-sim env` sets appearance, language, time zone, status bar and permissions in one go,
-`agent-sim snapshot-phone save|restore` brings a phone back to a saved state, and `agent-sim screenshot --compare
+screenshot and video. `simshot env` sets appearance, language, time zone, status bar and permissions in one go,
+`simshot snapshot-phone save|restore` brings a phone back to a saved state, and `simshot screenshot --compare
 baseline.png` fails on a visual change. For GitHub Actions:
 
 ```yaml
 - uses: kareem-g/SimShot@main
   with: { phones: 3 }
-- run: agent-sim test --xctestrun build/App.xctestrun --shards 3 --artifacts agent-sim-artifacts
+- run: simshot test --xctestrun build/App.xctestrun --shards 3 --artifacts simshot-artifacts
 - uses: kareem-g/SimShot/cleanup@main
   if: always()
 ```
@@ -316,31 +316,31 @@ has not been run end to end.
 
 ## What it can and cannot tell you
 
-Pick the checks you need before putting agent-sim in CI:
+Pick the checks you need before putting simshot in CI:
 
-| Check | agent-sim today |
+| Check | simshot today |
 |---|---|
 | Agent-driven or scripted UI checks (launch, tap, type, read the screen, record) | yes |
-| XCTest and XCUITest suites | `agent-sim test` runs Xcode-built bundles (`--xctestrun`, `--ui-test-runner` with `--app`) through x86Sim 0.7, sharded over pooled phones with `--shards`; needs XCTest's frameworks from Xcode on the machine; not yet run end to end here |
-| Visual regressions | `agent-sim screenshot --compare baseline.png` (pixel diff, tolerance, masks) |
+| XCTest and XCUITest suites | `simshot test` runs Xcode-built bundles (`--xctestrun`, `--ui-test-runner` with `--app`) through x86Sim 0.7, sharded over pooled phones with `--shards`; needs XCTest's frameworks from Xcode on the machine; not yet run end to end here |
+| Visual regressions | `simshot screenshot --compare baseline.png` (pixel diff, tolerance, masks) |
 | Real-device behavior (camera, push delivery, signing, FairPlay/DRM, device performance) | no: use a real device |
 
 [docs/PARITY.md](docs/PARITY.md) compares every feature with Apple's Simulator on a Mac.
 
 ## A real Mac, when you need one
 
-`agent-sim mac` runs a real macOS 26 VM on the same Linux host, for Xcode, `xcodebuild` and Apple's own iOS
+`simshot mac` runs a real macOS 26 VM on the same Linux host, for Xcode, `xcodebuild` and Apple's own iOS
 Simulator next to the x86Sim phones. No GPU is needed (Reims vGPU's paravirtual Apple GPU runs Metal on Mesa's
 lavapipe, or on a GPU when there is one), the install from Apple's recovery image has no human steps, and each Mac
 is a copy-on-write clone of one installed disk. Inspired by [macbox](https://github.com/0xdaniell/macbox); see
 [docs/MAC.md](docs/MAC.md) for how it works, what was measured, every dependency's license, and Apple's licensing
-terms (macOS's license limits it to Apple hardware; agent-sim ships no Apple software or keys, and asks you to
+terms (macOS's license limits it to Apple hardware; simshot ships no Apple software or keys, and asks you to
 confirm Apple's licenses once).
 
 ```sh
-agent-sim mac build && agent-sim mac install    # once: the host's tools, then macOS to a golden disk
-agent-sim mac create m1 && agent-sim mac -m m1 up
-agent-sim mac -m m1 ssh sw_vers
+simshot mac build && simshot mac install    # once: the host's tools, then macOS to a golden disk
+simshot mac create m1 && simshot mac -m m1 up
+simshot mac -m m1 ssh sw_vers
 ```
 
 ## Troubleshooting
@@ -392,17 +392,17 @@ open. Use it only if the shared-cache path is exhausted.
 ### Slow first boots
 
 A new device's first boot is slow while the translator warms up — do not mistake the long Apple-logo phase
-for a hang. Observed: iPhone ~84 s, iPad ~26 min, Duo 279 s to the home screen. `agent-sim up` waits for
-the Home Screen. **Never run `agent-sim -d NAME up` twice concurrently** — the second run restarts the boot.
+for a hang. Observed: iPhone ~84 s, iPad ~26 min, Duo 279 s to the home screen. `simshot up` waits for
+the Home Screen. **Never run `simshot -d NAME up` twice concurrently** — the second run restarts the boot.
 
 ### `setup` needs sudo (non-sudo hosts)
 
-`agent-sim setup` runs `scripts/setup-vm.sh`, which calls `sudo apt-get` (and `sudo loginctl
+`simshot setup` runs `scripts/setup-vm.sh`, which calls `sudo apt-get` (and `sudo loginctl
 enable-linger`) — on a host where your user has no sudo it fails. Workaround, the same entry point
 setup-vm.sh uses: create the device directly with the engine, no apt step involved:
 
 ```sh
-~/.local/share/agent-sim/x86sim-0.5.2/AppRun x86sim device create --model "iPhone Duo" duo
+~/.local/share/simshot/x86sim-0.5.2/AppRun x86sim device create --model "iPhone Duo" duo
 ```
 
 That is how the `duo` device was created on a no-sudo host. The same form works for any model
@@ -426,7 +426,7 @@ That is how the `duo` device was created on a no-sudo host. The same form works 
 ## For AI agents
 
 This section is the machine-readable summary. If you are Claude, Muse, or any other agent, start here
-and follow it literally — then read [skills/agent-sim/SKILL.md](skills/agent-sim/SKILL.md) for the
+and follow it literally — then read [skills/simshot/SKILL.md](skills/simshot/SKILL.md) for the
 driving loop.
 
 **Machine facts**
@@ -434,26 +434,26 @@ driving loop.
 | Fact | Value |
 |---|---|
 | Host | Ubuntu 24.04, x86-64. Verified on 12 CPUs, 46 GB RAM (8+ CPUs / 16 GB minimum) |
-| Tool | `agent-sim` 0.1.0, at `~/.local/bin/agent-sim` (not on default PATH in non-interactive shells — `export PATH=$HOME/.local/bin:$PATH`) |
+| Tool | `simshot` 0.1.0, at `~/.local/bin/simshot` (not on default PATH in non-interactive shells — `export PATH=$HOME/.local/bin:$PATH`) |
 | Engine | x86Sim 0.5.2, CLI at `~/.local/share/x86sim/app/0.5.2/cli/x86sim` |
 | Shared runtime | iOS 27.2 (24B8117), `~/.local/share/x86sim/runtimes/ios-27.2-24B8117-arm64`, ~27 GB unpacked |
 | Duo runtime (optional) | 24B91016s, fetchable via `x86sim runtime fetch 24B91016s`, not installed |
 | Devices on disk | `~/.local/share/x86sim/var/device-a64-NAME` (`model`, `name`, `runtime`, `capabilities.plist`, `sim.env`, `data/`) |
 | JIT cache | `~/.cache/x86sim/jc-24B8117`, cap 2,000 MB, image ~1,988 MB — back up before touching it |
-| Default device | `p` (iPhone 17 Pro, iPhone18,1). Select others with `-d NAME` or `AGENT_SIM_DEVICE=NAME` |
+| Default device | `p` (iPhone 17 Pro, iPhone18,1). Select others with `-d NAME` or `SIMSHOT_DEVICE=NAME` |
 | Screenshot sizes | iPhone 6.9" 1320×2868 · iPhone 6.5" 1242×2688 · iPad 13" 2048×2732 · Duo outer 1398×2034 · Duo inner 2007×2853 |
 
 **The loop**
 
-1. `agent-sim status` — is the device running? If not, `agent-sim -d NAME up` (waits for the home screen; first boot is slow — see above).
-2. `agent-sim -d NAME install App.ipa`, then `agent-sim -d NAME launch <bundle-id>`.
-3. `agent-sim -d NAME snapshot` — read the screen; act with `tap` / `type` / `scroll` / `swipe`.
-4. `agent-sim -d NAME screenshot -o shot.png` — check visual details or show a human.
+1. `simshot status` — is the device running? If not, `simshot -d NAME up` (waits for the home screen; first boot is slow — see above).
+2. `simshot -d NAME install App.ipa`, then `simshot -d NAME launch <bundle-id>`.
+3. `simshot -d NAME snapshot` — read the screen; act with `tap` / `type` / `scroll` / `swipe`.
+4. `simshot -d NAME screenshot -o shot.png` — check visual details or show a human.
 5. Snapshot again after every action: references change when the screen does.
 
 **Do**
 
-- Verify with `agent-sim status` and `agent-sim --help` before assuming a command exists.
+- Verify with `simshot status` and `simshot --help` before assuming a command exists.
 - Prefer `snapshot` over `screenshot` for driving; use screenshots for visuals and proof.
 - Use `wait "text" --timeout N` instead of sleeping.
 - Back up `~/.cache/x86sim/jc-24B8117` before any AOT rebuild or new-device first boot.
@@ -461,12 +461,12 @@ driving loop.
 
 **Do not**
 
-- Run `agent-sim -d NAME up` twice concurrently for the same device.
+- Run `simshot -d NAME up` twice concurrently for the same device.
 - Run `opencode models` anywhere near this host (it hangs and spikes load).
-- Edit the installed copy at `~/.local/share/agent-sim/src/` as if it were the repo — it has no `.git`.
+- Edit the installed copy at `~/.local/share/simshot/src/` as if it were the repo — it has no `.git`.
 - Reinstall an `.ipa` to fix a JIT-cap crash — it changes nothing; rebuild the AOT image instead.
 - Fetch the Duo runtime (24B91016s) speculatively — only after the Duo fails on 24B8117.
-- Assume the MCP server drives the device you mean — without `-d` / `AGENT_SIM_DEVICE` it drives the default phone.
+- Assume the MCP server drives the device you mean — without `-d` / `SIMSHOT_DEVICE` it drives the default phone.
 
 ## How it works
 
@@ -503,19 +503,19 @@ simulator, the agent layer and the MCP server are their work; SimShot adds the A
 the iPad documentation, and the iPhone Duo support (fold/unfold, hinge, two displays, browser preview display
 selection).
 
-agent-sim builds on [x86Sim](https://github.com/x86sim/x86sim), which runs Apple's simulator runtimes on Linux
+simshot builds on [x86Sim](https://github.com/x86sim/x86sim), which runs Apple's simulator runtimes on Linux
 through [Darling](https://github.com/darlinghq/darling), [dynarmic](https://github.com/azahar-emu/dynarmic) and
-[metal2vulkan](https://github.com/steelbrain/metal2vulkan). Fixes agent-sim needs in x86Sim itself live in
+[metal2vulkan](https://github.com/steelbrain/metal2vulkan). Fixes simshot needs in x86Sim itself live in
 [patches/x86sim](patches/x86sim), each dropped once an x86Sim release no longer needs it.
 
 Apple's runtimes are downloaded from Apple onto your own machine by x86Sim's runtime downloader and are never part of
 this repository.
 
-SimShot is an independent project, built on agent-sim. It is not affiliated with, endorsed by or sponsored by Apple,
+SimShot is an independent project, built on simshot. It is not affiliated with, endorsed by or sponsored by Apple,
 and iOS, Safari and Xcode are trademarks of Apple Inc. Apple's simulator runtimes come with Apple's own license terms;
 check that your use complies with them.
 
-`agent-sim mac` is inspired by [macbox](https://github.com/0xdaniell/macbox) by 0xdaniell and runs
+`simshot mac` is inspired by [macbox](https://github.com/0xdaniell/macbox) by 0xdaniell and runs
 [Reims vGPU](https://github.com/steelbrain/reims-vgpu), its QEMU, [reims-util](https://github.com/steelbrain/reims-util)
 and [metal2vulkan](https://github.com/steelbrain/metal2vulkan) as separate programs (GPL-2.0-or-later OR
 LGPL-3.0-or-later), with [Tesseract](https://github.com/tesseract-ocr/tesseract) for OCR; docs/MAC.md lists them all.

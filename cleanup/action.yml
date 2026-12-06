@@ -1,16 +1,16 @@
-name: agent-sim cleanup
+name: simshot cleanup
 description: Collect what the phones show, upload the test artifacts and stop the phones. Run it with `if always()`.
-author: Developing-Gamer
+author: kareem-g
 
 inputs:
   artifacts:
     description: >
-      The directory `agent-sim test --artifacts` wrote (failure screenshots, videos, logs, index.html). The phones'
+      The directory `simshot test --artifacts` wrote (failure screenshots, videos, logs, index.html). The phones'
       screens and states at the end of the job are added under phones/.
-    default: agent-sim-artifacts
+    default: simshot-artifacts
   name:
     description: The name of the uploaded artifact.
-    default: agent-sim-artifacts
+    default: simshot-artifacts
   retention-days:
     description: How long GitHub keeps the upload.
     default: "14"

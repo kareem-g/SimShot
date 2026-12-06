@@ -1,7 +1,7 @@
 # iPad simulators on Ubuntu
 
 iPad devices work on the same install as the phones. Verified end to end
-2026-12-05 on Ubuntu 24.04 with agent-sim 0.1.0 on x86sim 0.5.2 and the
+2026-12-05 on Ubuntu 24.04 with simshot 0.1.0 on x86sim 0.5.2 and the
 iOS 27.2 (24B8117) runtime: an iPad Pro 12.9-inch (6th generation) was
 created, a universal `.ipa` installed, the app driven over MCP, and a full
 17-screen customer journey captured at exactly 2048×2732 — the App Store
@@ -14,9 +14,9 @@ iPad 13" screenshot size, with no resize needed.
   image is ~2 GB more (see "JIT shared-cache cap" below).
 - Install is the same as for phones:
   `curl -fsSL https://raw.githubusercontent.com/kareem-g/SimShot/main/install.sh | bash`
-- The binary is `~/.local/bin/agent-sim` and is not on the default PATH in
+- The binary is `~/.local/bin/simshot` and is not on the default PATH in
   non-interactive shells; prefix `export PATH=$HOME/.local/bin:$PATH`.
-- An installed copy (for example `~/.local/share/agent-sim/src/`) is **not**
+- An installed copy (for example `~/.local/share/simshot/src/`) is **not**
   a git checkout — there is no `.git` there. To change the repo, clone it
   elsewhere and push from that checkout; do not edit the installed copy as
   if it were the repo.
@@ -25,13 +25,13 @@ iPad 13" screenshot size, with no resize needed.
 
 Only one runtime is needed: iOS 27.2 (24B8117), 27 GB unpacked at
 `~/.local/share/x86sim/runtimes/ios-27.2-24B8117-arm64`
-(marker `.agent-sim-fetched-24B8117`). The iPad uses this exact runtime —
+(marker `.simshot-fetched-24B8117`). The iPad uses this exact runtime —
 no separate iPad iOS download.
 
 ## Creating an iPad device
 
 ```sh
-agent-sim setup -d ipad --model "iPad Pro (12.9-inch) (6th generation)"
+simshot setup -d ipad --model "iPad Pro (12.9-inch) (6th generation)"
 ```
 
 `setup` takes `--device`, `--model` and `--fidelity fast|high`, is
@@ -64,22 +64,22 @@ at iPad resolution, not letterboxed.
 Select the device on every call, or set it once:
 
 ```sh
-agent-sim -d ipad <command>
-export AGENT_SIM_DEVICE=ipad   # honored by all subcommands, including `mcp`
+simshot -d ipad <command>
+export SIMSHOT_DEVICE=ipad   # honored by all subcommands, including `mcp`
 ```
 
-**MCP gotcha:** an MCP server started without `-d` / `AGENT_SIM_DEVICE`
+**MCP gotcha:** an MCP server started without `-d` / `SIMSHOT_DEVICE`
 silently drives the default phone. When driving over SSH, export
-`AGENT_SIM_DEVICE=ipad` in the SSH command (or use a direct-call helper
+`SIMSHOT_DEVICE=ipad` in the SSH command (or use a direct-call helper
 that exposes swipe coordinates, fractional scroll amounts and tap
 `hold_ms`).
 
-Commands used with the iPad: `agent-sim -d ipad up` (boot, waits for the
+Commands used with the iPad: `simshot -d ipad up` (boot, waits for the
 home screen), `install <app>.ipa` (a device build is converted for the
 simulator), `launch <bundle-id>`, `snapshot` (screen as text with `@eN`
 refs), `screenshot -o /path/shot.png`, `tap @eN` / `tap x y`, `type`,
 `scroll`, `swipe`, `press home`, `wait`, `apps`, `logs`, `status-bar`,
-`appearance`, `erase`. Full list: `agent-sim --help`.
+`appearance`, `erase`. Full list: `simshot --help`.
 
 ## GPU rendering (when the host has one)
 
@@ -94,8 +94,8 @@ process (Metal-over-Vulkan) running with `X86SIM_METAL_IN_SIM=1`
 
 The first iPad boot took **~26 min on the Apple logo** before the Home
 Screen appeared. iPhone first boots were ~84 s. Do not mistake the long
-Apple-logo phase for a hang — `agent-sim -d ipad up` waits for the Home
-Screen. Never run `agent-sim -d ipad up` twice concurrently; the second
+Apple-logo phase for a hang — `simshot -d ipad up` waits for the Home
+Screen. Never run `simshot -d ipad up` twice concurrently; the second
 run restarts the boot.
 
 ## JIT shared-cache cap and the AOT rebuild
@@ -145,7 +145,7 @@ reaching the Home Screen twice — unproven for getting an app open. Use it
 only if the shared-cache path is exhausted.
 
 Sims survive under systemd units (for example
-`agent-sim-phone-ipad.service`); stop them cleanly before touching the
+`simshot-phone-ipad.service`); stop them cleanly before touching the
 cache.
 
 ## Interaction quirks

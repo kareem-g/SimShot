@@ -28,7 +28,7 @@ body:
     id: what
     attributes:
       label: What happens
-      description: Where it fails (install, launch, a screen) and `agent-sim logs <bundle id>`.
+      description: Where it fails (install, launch, a screen) and `simshot logs <bundle id>`.
       render: text
     validations:
       required: true

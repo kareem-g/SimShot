@@ -1,0 +1,25 @@
+[package]
+name = "simshot"
+description = "iOS simulators for AI agents, on Linux"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+anyhow = "1.0.104"
+axum = { version = "0.8", features = ["ws"] }
+clap = { version = "4", features = ["derive", "env"] }
+libc = "0.2.191"
+memmap2 = "0.9.12"
+openh264 = "0.9"
+plist = "1.10"
+png = "0.18.1"
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = "1.0.154"
+tokio = { version = "1.54.1", features = ["rt-multi-thread", "macros", "net", "sync", "time", "signal"] }
+unicode-normalization = "0.1.26"
+
+[lints]
+workspace = true

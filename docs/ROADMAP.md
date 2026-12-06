@@ -1,6 +1,6 @@
 # Roadmap
 
-How agent-sim goes from a working experiment to a public open-source release. Each phase lists what ships, how it
+How simshot goes from a working experiment to a public open-source release. Each phase lists what ships, how it
 is measured, and what has to be true before the next phase starts.
 
 ## Goal
@@ -49,7 +49,7 @@ number, or moves one the wrong way, does not merge.
  agent / human
      │  CLI · MCP · browser
      ▼
- agent-sim (Rust, one binary)
+ simshot (Rust, one binary)
    ├─ cli        boot, install, launch, snapshot, tap, type, screenshot, logs
    ├─ serve      on the VM: WebSocket input, H.264 video, HTTP API, auth
    ├─ mcp        the same commands as MCP tools
@@ -61,9 +61,9 @@ number, or moves one the wrong way, does not merge.
    Darling · dynarmic · metal2vulkan · Apple's iOS runtime (downloaded on the user's machine)
 ```
 
-- **Rust** for agent-sim: one static binary, fast startup for agent calls, safe concurrency for the streamer.
+- **Rust** for simshot: one static binary, fast startup for agent calls, safe concurrency for the streamer.
   Shipped through GitHub Releases, Homebrew, `cargo install` and an npm wrapper, as Vercel Labs' agent-browser is.
-- **License boundary.** agent-sim is Apache-2.0 and talks to x86Sim only through its command line, files and sockets.
+- **License boundary.** simshot is Apache-2.0 and talks to x86Sim only through its command line, files and sockets.
   Changes inside x86Sim are GPL and live in patches/x86sim as a patch series applied to the pinned x86Sim release.
 
 ## Phases
@@ -109,7 +109,7 @@ Work through these in order, benchmarking after each:
 
 ### Phase 3: Live view in the browser
 
-- `agent-sim serve`: one WebSocket for input (touch, keys, buttons) and a native H.264 stream (low-latency settings,
+- `simshot serve`: one WebSocket for input (touch, keys, buttons) and a native H.264 stream (low-latency settings,
   only changed frames) over WebSocket or WebRTC. MJPEG stays as a fallback.
 - A small web viewer: the phone at its real aspect ratio, mouse and touch input, keyboard, Home and Lock, rotation
   later.
@@ -124,7 +124,7 @@ Work through these in order, benchmarking after each:
 - `snapshot`: the screen's accessibility tree as compact text with element references (`@e3`) that `tap` accepts,
   so agents act without screenshots. This needs a way to read the accessibility hierarchy inside x86Sim; it is the
   main research item of this phase.
-- `agent-sim mcp`: the same commands as MCP tools. A `SKILL.md` that teaches any agent the CLI.
+- `simshot mcp`: the same commands as MCP tools. A `SKILL.md` that teaches any agent the CLI.
 
 **Done when** an agent installs a sample app, signs in through its form and checks the result using only `snapshot`
 and the input commands.
@@ -135,25 +135,25 @@ a converted device build). Web content inside web views is not in `snapshot` yet
 ### Phase 5: Apps
 
 - Install `.app` simulator builds (arm64), including Expo Go and Expo development clients with Metro on the VM.
-- `agent-sim ipa`: turn an unsigned or development `.ipa` into a simulator build by rewriting each Mach-O's platform
+- `simshot ipa`: turn an unsigned or development `.ipa` into a simulator build by rewriting each Mach-O's platform
   load command to iOS Simulator and re-signing ad hoc, then report frameworks that will not load in a simulator.
 - A compatibility list of open-source apps that run, with what breaks for the ones that do not.
 
 **Done when** ten public sample apps (UIKit, SwiftUI, React Native, Expo, Flutter) install and launch.
 
-Status: `agent-sim install` takes .app and .ipa; device builds are retagged for the simulator and encrypted ones are
+Status: `simshot install` takes .app and .ipa; device builds are retagged for the simulator and encrypted ones are
 refused (checked with a device-tagged build of a system app). The sample-app list is next.
 
 ### Phase 6: Remote and cloud
 
-- `agent-sim remote`: set up and drive a phone on any Linux VM reachable over SSH.
+- `simshot remote`: set up and drive a phone on any Linux VM reachable over SSH.
 - Ready-made images or setup scripts for common providers, and a guide for running one on your own VM.
 
 **Done when** a new user goes from nothing to a phone in their browser in under 15 minutes on a fresh VM.
 
 ### Phase 7: More than one device
 
-- Done: three phones on one 8 vCPU / 16 GB VM, each drawing and taking input through its own `agent-sim serve`
+- Done: three phones on one 8 vCPU / 16 GB VM, each drawing and taking input through its own `simshot serve`
   while the others boot (the freeze from the first test did not come back); KSM shares memory between them (8.7 GB
   to 6.8 GB for three); `scripts/pool.sh` keeps phones booted and hands them out.
 - Next: per-phone CPU limits, frame rates with several phones animating at once, and the number of phones per VM

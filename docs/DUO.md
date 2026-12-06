@@ -7,8 +7,8 @@ Duo screenshots are optional in App Store Connect: only capture them if the app 
 ## Set up a Duo device
 
 ```sh
-agent-sim setup -d duo --model "iPhone Duo"
-agent-sim -d duo up
+simshot setup -d duo --model "iPhone Duo"
+simshot -d duo up
 ```
 
 The model is `iPhone19,4` in x86Sim's device list. A first boot is slow (a new device's first
@@ -30,11 +30,11 @@ phases), the device state (1 Closed, 2 PartiallyOpen, 3 OpenFlat) and the hinge 
 reads to pick a screen. SimShot exposes that as commands and MCP tools:
 
 ```sh
-agent-sim -d duo fold            # hinge to 0° (closed)
-agent-sim -d duo unfold          # hinge to 180° (open flat)
-agent-sim -d duo hinge 90        # hinge to 90° over the default 600 ms
-agent-sim -d duo hinge 90 --ms 1200
-agent-sim -d duo hinge           # read the hinge: 90.0° (partially open)
+simshot -d duo fold            # hinge to 0° (closed)
+simshot -d duo unfold          # hinge to 180° (open flat)
+simshot -d duo hinge 90        # hinge to 90° over the default 600 ms
+simshot -d duo hinge 90 --ms 1200
+simshot -d duo hinge           # read the hinge: 90.0° (partially open)
 ```
 
 MCP tools: `fold`, `unfold`, `hinge` (`degrees` + `ms`, omit `degrees` to read the state).
@@ -53,10 +53,10 @@ display is display 2 (2007×2853) — the sizes App Store Connect lists for the 
 has its own frame ring, so captures and taps take a display:
 
 ```sh
-agent-sim -d duo screenshot -o duo-outer.png               # display 1, the outer screen
-agent-sim -d duo screenshot --display 2 -o duo-inner.png   # display 2, the inner screen
-agent-sim -d duo tap --display 2 335 476                   # a point on the inner display
-agent-sim -d duo serve --display 2 --view-only             # stream the inner display to a browser
+simshot -d duo screenshot -o duo-outer.png               # display 1, the outer screen
+simshot -d duo screenshot --display 2 -o duo-inner.png   # display 2, the inner screen
+simshot -d duo tap --display 2 335 476                   # a point on the inner display
+simshot -d duo serve --display 2 --view-only             # stream the inner display to a browser
 ```
 
 The MCP `screenshot` and `tap` tools take the same `display` (default 1). Two limits: a tap on
@@ -67,16 +67,16 @@ trap: simfb names an extra display's frame ring after its screenID, not its inde
 display is screenID 3, so display 2 reads `<base>-3.ring`; `ring_path_for` picks the extra rings
 in screenID order.)
 
-The browser preview (`agent-sim serve`) already streams the screen as H.264 to a page;
+The browser preview (`simshot serve`) already streams the screen as H.264 to a page;
 `--display 2` streams the inner display, and `--view-only` makes the page watch-only (it shows
 the screen and sends no input back). It listens on localhost by default.
 
 ## Live proof (2026-12-06, Kareem's PC)
 
-- Device `duo` (iPhone19,4), created with the engine directly — `agent-sim setup` cannot
+- Device `duo` (iPhone19,4), created with the engine directly — `simshot setup` cannot
   create a device on this machine as-is: setup-vm.sh runs `sudo apt-get` and kareem has no
   sudo, so the device was made with the same entry point setup-vm.sh uses:
-  `~/.local/share/agent-sim/x86sim-0.5.2/AppRun x86sim device create --model "iPhone Duo" duo`.
+  `~/.local/share/simshot/x86sim-0.5.2/AppRun x86sim device create --model "iPhone Duo" duo`.
 - Runtime: the installed iOS 27.2 (24B8117) — the Duo boots on it, no 24B91016s fetch needed
   for boot or capture. First boot reached the home screen in 279 s.
 - Outer display: `screenshot` gives 1398×2034, a real home screen (Calendar, Photos, Maps,

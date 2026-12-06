@@ -1,7 +1,7 @@
 // The screen as an agent reads it: on SIGUSR2, a UIKit process (an app, or SpringBoard for the home screen, alerts
-// and the status bar) writes its visible accessibility elements as JSON to <device data>/tmp/agent-sim/ax-<pid>.json
+// and the status bar) writes its visible accessibility elements as JSON to <device data>/tmp/simshot/ax-<pid>.json
 // (SpringBoard: ax-springboard.json).
-// SpringBoard also writes front.json: the app in front and its pid. `agent-sim snapshot` sends the signals and reads
+// SpringBoard also writes front.json: the app in front and its pid. `simshot snapshot` sends the signals and reads
 // the files.
 //
 // Each element: label, value, hint, identifier, traits, frame (screen points), and whether it is enabled. The walk
@@ -313,7 +313,7 @@ static void write_front(void) {
 	write_file("front.json", buf, len);
 }
 
-// SpringBoard: requests agent-sim leaves in cmd.txt before the signal; the answer goes to answer.txt.
+// SpringBoard: requests simshot leaves in cmd.txt before the signal; the answer goes to answer.txt.
 //   pasteboard-get                      the general pasteboard's text (SpringBoard may read it at any time; a
 //                                       background process may not)
 //   pasteboard-set\n<text>
@@ -645,7 +645,7 @@ static void start(void) {
 	snprintf(dir, sizeof dir, "%s", h);
 	char *c = strstr(dir, "/Containers/");  // an app's home is its container below the device's data directory
 	if (c) *c = 0;
-	strncat(dir, "/tmp/agent-sim", sizeof dir - strlen(dir) - 1);
+	strncat(dir, "/tmp/simshot", sizeof dir - strlen(dir) - 1);
 	mkdir(dir, 0755);
 	signal(SIGUSR2, SIG_IGN);
 	dispatch_source_t s = dispatch_source_create(DISPATCH_SOURCE_TYPE_SIGNAL, SIGUSR2, 0, dispatch_get_main_queue());

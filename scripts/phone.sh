@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Start, stop or wait for an x86Sim phone with agent-sim's settings.
+# Start, stop or wait for an x86Sim phone with simshot's settings.
 #
 #   scripts/phone.sh start [DEVICE]    boot DEVICE (default p) in the background
 #   scripts/phone.sh wait [DEVICE]     block until its home screen is up (prints the seconds it took)
@@ -14,21 +14,21 @@
 #                             Settings row icon and left them gray)
 #   LP_NUM_THREADS            lavapipe's threads: two fewer than the CPUs, 2 to 6
 #   A64_JOBS=slim             x86Sim's smaller list of background services
-#   AGENT_SIM_SERVICES=apps   which services to add to that list (see APPS_JOBS below; =lean for what the built-in apps
+#   SIMSHOT_SERVICES=apps   which services to add to that list (see APPS_JOBS below; =lean for what the built-in apps
 #                             need, =min for sleepd alone: Safari and the Settings app open, Photos and Wallet do not)
-#   AGENT_SIM_EXTRA_JOBS      launchd labels to run on top of that list instead (space-separated). The lean set adds back
+#   SIMSHOT_EXTRA_JOBS      launchd labels to run on top of that list instead (space-separated). The lean set adds back
 #                             what slim leaves out but the phone needs: sleepd (without it SpringBoard retries
 #                             reaching it about 780 times a second and keeps more than a core busy at rest), and the
 #                             services Photos, Wallet and Watch need to open (assetsd, passd, financed,
 #                             nanoregistryd, accounts, media).
-#   AGENT_SIM_HOOKS=1         load agent-sim's hooks (hooks/prebuilt) into SpringBoard
-#   AGENT_SIM_KSM=1           share identical memory pages with other phones (KSM, when the kernel's is on)
+#   SIMSHOT_HOOKS=1         load simshot's hooks (hooks/prebuilt) into SpringBoard
+#   SIMSHOT_KSM=1           share identical memory pages with other phones (KSM, when the kernel's is on)
 #   X86SIM_IO_MAX=0           x86Sim's desktop throttle off: by default it runs the phone in a scope with disk reads
 #                             and writes capped at 40 MB/s and low CPU and IO weight, which on a server only slows
 #                             cold boots (and moves the phone out of this unit's accounting)
-#   AGENT_SIM_WATCH=1         a watchdog beside the phone (`watch` below) restarts backboardd, or the phone, when the
+#   SIMSHOT_WATCH=1         a watchdog beside the phone (`watch` below) restarts backboardd, or the phone, when the
 #                             touch socket stops being served after the boot; =0 leaves a stopped phone as it is
-#   AGENT_SIM_HOST_MEMORY=1   let the phone swap to compressed RAM (zram, which scripts/setup-vm.sh sets up): some cloud
+#   SIMSHOT_HOST_MEMORY=1   let the phone swap to compressed RAM (zram, which scripts/setup-vm.sh sets up): some cloud
 #                             images forbid swap to every user service at boot (user.slice memory.swap.max=0, which
 #                             Boat writes again at every resume); without swap the kernel killed one phone in most
 #                             runs of eight on 16 GB. Only when zram swap is on and sudo needs no password; =0 leaves it
@@ -45,7 +45,7 @@ umask 022
 
 ACTION=${1:?usage: phone.sh start|wait|stop|status [DEVICE]}
 DEVICE=${2:-${DEVICE:-p}}
-ROOT=${AGENT_SIM_HOME:-$HOME/.local/share/agent-sim}
+ROOT=${SIMSHOT_HOME:-$HOME/.local/share/simshot}
 if [ -z "${X86SIM_VERSION:-}" ]; then
 	# the default release, else the newest one installed (a machine set up before the default moved keeps working
 	# until setup runs again)
@@ -62,7 +62,7 @@ CACHE=${X86SIM_CACHE:-${XDG_CACHE_HOME:-$HOME/.cache}/x86sim}
 DIR=$DATA/var/device-a64-$DEVICE
 RINGS=$CACHE/rings
 RING=$RINGS/x86sim-a64-$DEVICE-simfb.ring
-UNIT=agent-sim-phone-$DEVICE
+UNIT=simshot-phone-$DEVICE
 SELF=$(readlink -f "${BASH_SOURCE[0]}")
 
 [ -x "$X" ] || { echo "phone.sh: x86Sim is not installed; run scripts/setup-vm.sh" >&2; exit 1; }
@@ -70,14 +70,14 @@ SELF=$(readlink -f "${BASH_SOURCE[0]}")
 export XDG_RUNTIME_DIR=${XDG_RUNTIME_DIR:-/run/user/$(id -u)}
 export DBUS_SESSION_BUS_ADDRESS=${DBUS_SESSION_BUS_ADDRESS:-unix:path=$XDG_RUNTIME_DIR/bus}
 
-# the watchdog (`watch` below) and the file it keeps while it brings the phone back; agent-sim's touch and key
+# the watchdog (`watch` below) and the file it keeps while it brings the phone back; simshot's touch and key
 # commands wait while it is there instead of failing
-WATCH_UNIT=agent-sim-watch-$DEVICE
-HEALING=$DIR/.agent-sim-healing
+WATCH_UNIT=simshot-watch-$DEVICE
+HEALING=$DIR/.simshot-healing
 
 stop_phone() {
-	# a restart by the watchdog itself (AGENT_SIM_IN_WATCH) keeps the watchdog running
-	[ -n "${AGENT_SIM_IN_WATCH:-}" ] || systemctl --user stop "$WATCH_UNIT" 2>/dev/null || true
+	# a restart by the watchdog itself (SIMSHOT_IN_WATCH) keeps the watchdog running
+	[ -n "${SIMSHOT_IN_WATCH:-}" ] || systemctl --user stop "$WATCH_UNIT" 2>/dev/null || true
 	systemctl --user reset-failed "$WATCH_UNIT" 2>/dev/null || true
 	systemctl --user stop "$UNIT" 2>/dev/null || true
 	"$X" shell -c "A64_DEVICE=$DIR A64_STOP_ONLY=1 cli/libexec/arm64/boot-a64.sh" >/dev/null 2>&1 || true
@@ -94,7 +94,7 @@ stop_phone() {
 }
 
 # Whether x86Sim's own settings file (x86sim.env, or $X86SIM_CONFIG) sets KEY. x86Sim reads that file when the phone
-# boots and lets the environment override it, so agent-sim's default for KEY is passed only when the file is silent.
+# boots and lets the environment override it, so simshot's default for KEY is passed only when the file is silent.
 x86sim_config_sets() {
 	local cfg=${X86SIM_CONFIG:-$DATA/x86sim.env}
 	[ -f "$cfg" ] && grep -Eq "^[[:space:]]*(export[[:space:]]+)?$1=" "$cfg"
@@ -106,7 +106,7 @@ x86sim_config_sets() {
 PENV=$CACHE/a64-penv
 LEAN_JOBS="com.apple.sleepd com.apple.assetsd com.apple.passd com.apple.financed com.apple.nanoregistryd
 	com.apple.accountsd com.apple.amsaccountsd com.apple.mediaremoted com.apple.sharingd com.apple.medialibraryd"
-# AGENT_SIM_SERVICES=apps (the default): also every service x86Sim's standard list has that only starts when asked
+# SIMSHOT_SERVICES=apps (the default): also every service x86Sim's standard list has that only starts when asked
 # for (Spotlight, notifications, pasteboard, contacts, calendars, StoreKit, Siri's, StatusKit...), locationd, and akd
 # (Apple Account: Sign in with Apple and Settings' account sign-in fail without it, not in x86Sim's lists), so
 # apps under test find what they find on a device (docs/BENCHMARKS.md has the cost: a few seconds of boot, about
@@ -128,14 +128,14 @@ APPS_JOBS="
 	com.apple.siriknowledged com.apple.sirittsd com.apple.StatusKitAgent com.apple.storekitd
 	com.apple.syncdefaultsd com.apple.telephonyutilities.callservicesd com.apple.translationd
 	com.apple.UsageTrackingAgent com.apple.usernotificationsd com.apple.videosubscriptionsd com.apple.voiced"
-case ${AGENT_SIM_SERVICES:-apps} in
+case ${SIMSHOT_SERVICES:-apps} in
 min) DEFAULT_EXTRA_JOBS=com.apple.sleepd ;;
 lean) DEFAULT_EXTRA_JOBS=$LEAN_JOBS ;;
 *) DEFAULT_EXTRA_JOBS="$LEAN_JOBS $APPS_JOBS" ;;
 esac
 DEFAULT_EXTRA_JOBS=$(echo $DEFAULT_EXTRA_JOBS)
-# agent-sim's own hooks (hooks/, built for the simulator), on top of the libraries x86Sim inserts into every process:
-# the accessibility reader in every process (inert until UIKit is loaded and `agent-sim snapshot` asks), and in
+# simshot's own hooks (hooks/, built for the simulator), on top of the libraries x86Sim inserts into every process:
+# the accessibility reader in every process (inert until UIKit is loaded and `simshot snapshot` asks), and in
 # SpringBoard also the one that dismisses a permission prompt whose app has quit (docs/KNOWN_ISSUES.md).
 HOOKS=$(cd "$(dirname "${BASH_SOURCE[0]}")/../hooks/prebuilt" 2>/dev/null && pwd || true)
 ensure_penv() {
@@ -144,18 +144,20 @@ ensure_penv() {
 	grep -qs '^com.apple.WebKit.WebContent .*GIGACAGE_ENABLED=0' "$PENV" ||
 		echo "com.apple.WebKit.WebContent GIGACAGE_ENABLED=0" >>"$PENV"
 	local keep base h log=""
-	keep=$(grep -v 'libagentsim-\|agentsim-live-room' "$PENV" || true)
+	keep=$(grep -v 'libsimshot-\|simshot-live-room' "$PENV" || true)
 	printf '%s\n' "$keep" | sed '/^$/d' >"$PENV"
 	live_room_lines
-	[ "${AGENT_SIM_HOOKS:-1}" = 1 ] && [ -f "$HOOKS/libagentsim-ax.dylib" ] || return 0
+	[ "${SIMSHOT_HOOKS:-1}" = 1 ] && [ -f "$HOOKS/libsimshot-ax.dylib" ] || return 0
 	case $HOOKS in *[[:space:]]*) echo "phone.sh: hooks skipped: their path has a space ($HOOKS)" >&2; return 0 ;; esac
 	base=$(sed -n 's/^DYLD_INSERT_LIBRARIES=//p' "$DIR/sim.env")
 	h=/Volumes/SystemRoot$HOOKS
-	[ -n "${AGENT_SIM_HOOK_LOG:-}" ] && log=" AGENT_SIM_HOOK_LOG=$AGENT_SIM_HOOK_LOG"
+	# The checked-in dylibs still read AGENT_SIM_HOOK_LOG (they can only be rebuilt on a Mac;
+	# hooks/springboard.c already reads the new name). Pass both until they are rebuilt.
+	[ -n "${SIMSHOT_HOOK_LOG:-}" ] && log=" SIMSHOT_HOOK_LOG=$SIMSHOT_HOOK_LOG AGENT_SIM_HOOK_LOG=$SIMSHOT_HOOK_LOG"
 	# a later line wins for a program it names: SpringBoard's comes after the one for every program
-	echo "* DYLD_INSERT_LIBRARIES=${base:+$base:}$h/libagentsim-ax.dylib" >>"$PENV"
-	# AGENT_SIM_SB_EXTRA: more libraries (Darling paths, ':'-separated) and settings for SpringBoard, for debugging
-	echo "SpringBoard DYLD_INSERT_LIBRARIES=${base:+$base:}$h/libagentsim-ax.dylib:$h/libagentsim-springboard.dylib${AGENT_SIM_SB_EXTRA:+:$AGENT_SIM_SB_EXTRA}$log" >>"$PENV"
+	echo "* DYLD_INSERT_LIBRARIES=${base:+$base:}$h/libsimshot-ax.dylib" >>"$PENV"
+	# SIMSHOT_SB_EXTRA: more libraries (Darling paths, ':'-separated) and settings for SpringBoard, for debugging
+	echo "SpringBoard DYLD_INSERT_LIBRARIES=${base:+$base:}$h/libsimshot-ax.dylib:$h/libsimshot-springboard.dylib${SIMSHOT_SB_EXTRA:+:$SIMSHOT_SB_EXTRA}$log" >>"$PENV"
 }
 
 # Darling's prefix (the container's root overlay, a cache) is made for one of x86Sim's two modes: one from the
@@ -167,7 +169,7 @@ fix_prefix() {
 	local pre=$CACHE/a64prefix-$DEVICE
 	# a restart after the phone drew no frame: the prefix (a cache) can be left broken by a machine that went down with
 	# the phone running, and Darling's server then dies at every start; it is made anew
-	if [ "${AGENT_SIM_FRESH_PREFIX:-0}" = 1 ] && [ -e "$pre" ]; then
+	if [ "${SIMSHOT_FRESH_PREFIX:-0}" = 1 ] && [ -e "$pre" ]; then
 		echo "phone.sh: $DEVICE: making a new Darling prefix" >&2
 		rm -rf "$pre" "$pre.workdir" 2>/dev/null || sudo -n rm -rf "$pre" "$pre.workdir" || true
 	fi
@@ -200,13 +202,13 @@ runtime_root() {
 # 1736 MB) in it, leaving about 260 MB for what the process translates itself. With app accessibility on, which
 # snapshot needs, apps ran past that (SpringBoard, Safari, Maps, Photos, Files, the photo picker): dynarmic stopped them
 # ("shared code cache full"), and SpringBoard restarted over and over. Daemons, most of a phone's memory, keep the
-# image. Programs are named by executable, from the runtime's and the installed apps' bundles; AGENT_SIM_JIT_LIVE=0
+# image. Programs are named by executable, from the runtime's and the installed apps' bundles; SIMSHOT_JIT_LIVE=0
 # keeps the image for every program.
 # x86Sim 0.8.0 reworked the code cache's overflow handling: on 0.8.1 the same apps launch and snapshot with
-# AGENT_SIM_JIT_LIVE=0 and no "cache full" in the log. The setting stays on by default because every benchmark in
+# SIMSHOT_JIT_LIVE=0 and no "cache full" in the log. The setting stays on by default because every benchmark in
 # docs/BENCHMARKS.md ran with it, and it is needed on 0.7.x.
 live_room_lines() {
-	[ "${AGENT_SIM_JIT_LIVE:-1}" = 1 ] || return 0
+	[ "${SIMSHOT_JIT_LIVE:-1}" = 1 ] || return 0
 	local rr
 	rr=$(runtime_root) || rr=
 	python3 -I - "$rr" "$DIR/data/Containers/Bundle/Application" <<'PY' >>"$PENV" || true
@@ -231,11 +233,11 @@ for b in bundles:
     if exe and " " not in exe:
         names.add(exe)
 for n in sorted(names):
-    print(f"{n} X86SIM_A64_AOT=0 X86SIM_A64_CODECACHE_MB=2000 agentsim-live-room")
+    print(f"{n} X86SIM_A64_AOT=0 X86SIM_A64_CODECACHE_MB=2000 simshot-live-room")
 PY
 }
 
-# `agent-sim snapshot` reads what UIKit describes, and UIKit describes controls only while app accessibility is on
+# `simshot snapshot` reads what UIKit describes, and UIKit describes controls only while app accessibility is on
 # (setup turns it on, as Accessibility Inspector does in Apple's simulator). On a phone's first boot a preferences
 # migration can reset both keys to 0 after setup wrote them, and every snapshot is then empty (issue #8). Each boot
 # checks them and writes them back; a running phone takes the change at once.
@@ -312,8 +314,8 @@ heal_back() {
 # The whole phone, booted again (the watchdog keeps running through it)
 heal_restart() {
 	echo "phone.sh watch: $DEVICE: $1; restarting the phone"
-	AGENT_SIM_IN_WATCH=1 "$SELF" start "$DEVICE" >/dev/null 2>&1 || true
-	if AGENT_SIM_IN_WATCH=1 TIMEOUT=900 "$SELF" wait "$DEVICE"; then
+	SIMSHOT_IN_WATCH=1 "$SELF" start "$DEVICE" >/dev/null 2>&1 || true
+	if SIMSHOT_IN_WATCH=1 TIMEOUT=900 "$SELF" wait "$DEVICE"; then
 		echo "phone.sh watch: $DEVICE: back after a restart"
 	else
 		echo "phone.sh watch: $DEVICE: the restart did not bring it back" >&2
@@ -324,7 +326,7 @@ heal_restart() {
 # phone (nothing in it can come back). When only backboardd stopped (it died, or hangs in a crash), what is left of it
 # is ended so launchd_sim starts a new one (its job has KeepAlive), then launchd_sim is asked directly, then the
 # phone is restarted. Each step must bring back the touch socket and the home screen. The marker file ($HEALING) is
-# there throughout, so `agent-sim` commands wait instead of failing.
+# there throughout, so `simshot` commands wait instead of failing.
 heal_phone() {
 	local why=$1 pids rr
 	touch "$HEALING"
@@ -365,7 +367,7 @@ start)
 	# a ring left from the last boot would look like a home screen already drawn
 	rm -f "$RING" "$RING".* "$DIR/data/framebuffer.bgra"
 	# answers the hooks wrote for the last boot's processes
-	rm -rf "$DIR/data/tmp/agent-sim"
+	rm -rf "$DIR/data/tmp/simshot"
 	# x86Sim's, lavapipe's and Vulkan's own settings from this environment reach the phone too
 	passthrough=()
 	while IFS='=' read -r name _; do
@@ -374,15 +376,15 @@ start)
 		X86SIM_* | A64_* | LP_* | VK_* | MESA_* | SIMFB_* | DSERVER_*) passthrough+=(--setenv="$name") ;;
 		esac
 	done < <(env)
-	# swap for phones (AGENT_SIM_HOST_MEMORY above): only to zram, never only to a disk
-	if [ "${AGENT_SIM_HOST_MEMORY:-1}" = 1 ] && [ "$(cat /sys/fs/cgroup/user.slice/memory.swap.max 2>/dev/null)" = 0 ] &&
+	# swap for phones (SIMSHOT_HOST_MEMORY above): only to zram, never only to a disk
+	if [ "${SIMSHOT_HOST_MEMORY:-1}" = 1 ] && [ "$(cat /sys/fs/cgroup/user.slice/memory.swap.max 2>/dev/null)" = 0 ] &&
 		grep -q '^/dev/zram' /proc/swaps; then
 		echo max | sudo -n tee /sys/fs/cgroup/user.slice/memory.swap.max >/dev/null 2>&1 || true
 	fi
 	# let the kernel merge this phone's memory pages with identical ones of other phones (KSM; takes effect while
-	# /sys/kernel/mm/ksm/run is 1, which pool.sh sets for two or more phones; AGENT_SIM_KSM=0 opts out)
+	# /sys/kernel/mm/ksm/run is 1, which pool.sh sets for two or more phones; SIMSHOT_KSM=0 opts out)
 	# Needs Linux 6.4+ (per-process merging); on older kernels systemd refuses to start the unit, so probe first.
-	if [ "${AGENT_SIM_KSM:-1}" = 1 ] && [ "$(cat /sys/kernel/mm/ksm/run 2>/dev/null)" = 1 ] &&
+	if [ "${SIMSHOT_KSM:-1}" = 1 ] && [ "$(cat /sys/kernel/mm/ksm/run 2>/dev/null)" = 1 ] &&
 		systemd-run --user --quiet --wait --collect --property=MemoryKSM=yes true 2>/dev/null; then
 		passthrough+=(--property=MemoryKSM=yes)
 	fi
@@ -393,13 +395,13 @@ start)
 	elif ! x86sim_config_sets VK_ICD_FILENAMES && [ -f /usr/share/vulkan/icd.d/lvp_icd.json ]; then
 		passthrough+=(--setenv=VK_ICD_FILENAMES=/usr/share/vulkan/icd.d/lvp_icd.json)
 	fi
-	# Which programs draw through Metal (on Vulkan): agent-sim's measured default unless set here or in x86sim.env
+	# Which programs draw through Metal (on Vulkan): simshot's measured default unless set here or in x86sim.env
 	if [ -n "${X86SIM_METAL:-}" ]; then
 		passthrough+=(--setenv=X86SIM_METAL="$X86SIM_METAL")
 	elif ! x86sim_config_sets X86SIM_METAL; then
 		passthrough+=(--setenv=X86SIM_METAL=backboardd,iconservicesagent)
 	fi
-	# A phone made with FIDELITY=compact has a device type of agent-sim's own, which a new x86Sim release's list lacks
+	# A phone made with FIDELITY=compact has a device type of simshot's own, which a new x86Sim release's list lacks
 	if [ "$(cat "$DIR/model" 2>/dev/null)" = "iPhone 17 Pro (at 1x)" ]; then
 		"$(dirname "${BASH_SOURCE[0]}")/add-1x-type.py" "$DATA/cli/lib/devicetypes-a64.json" ||
 			{ echo "phone.sh: $DEVICE: this x86Sim release has no device type to make the 1x one from" >&2; exit 1; }
@@ -415,15 +417,15 @@ start)
 		--setenv=A64_JOBS="${A64_JOBS:-slim}" \
 		--setenv=X86SIM_IO_MAX="${X86SIM_IO_MAX:-0}" \
 		bash -c 'ulimit -Sn "$(ulimit -Hn)" 2>/dev/null; exec "$@"' phone-nofile \
-		"$X" shell -c "A64_DEVICE=$DIR A64_KEEP=1 SECS=7200 cli/libexec/arm64/boot-a64.sh ${AGENT_SIM_EXTRA_JOBS-$DEFAULT_EXTRA_JOBS}"
+		"$X" shell -c "A64_DEVICE=$DIR A64_KEEP=1 SECS=7200 cli/libexec/arm64/boot-a64.sh ${SIMSHOT_EXTRA_JOBS-$DEFAULT_EXTRA_JOBS}"
 	echo "phone.sh: starting $DEVICE (journalctl --user -u $UNIT)"
 	# the watchdog (phone.sh watch, below), in a unit of its own; a restart by the watchdog keeps the one running
-	[ -z "${AGENT_SIM_IN_WATCH:-}" ] && rm -f "$HEALING"
-	if [ "${AGENT_SIM_WATCH:-1}" = 1 ] && [ -z "${AGENT_SIM_IN_WATCH:-}" ]; then
+	[ -z "${SIMSHOT_IN_WATCH:-}" ] && rm -f "$HEALING"
+	if [ "${SIMSHOT_WATCH:-1}" = 1 ] && [ -z "${SIMSHOT_IN_WATCH:-}" ]; then
 		wenv=()
 		while IFS='=' read -r name _; do
 			case $name in
-			AGENT_SIM_* | X86SIM_* | A64_* | LP_* | VK_* | MESA_* | SIMFB_* | DSERVER_* | XDG_* | TIMEOUT) wenv+=(--setenv="$name") ;;
+			SIMSHOT_* | X86SIM_* | A64_* | LP_* | VK_* | MESA_* | SIMFB_* | DSERVER_* | XDG_* | TIMEOUT) wenv+=(--setenv="$name") ;;
 			esac
 		done < <(env)
 		systemd-run --user --quiet --unit="$WATCH_UNIT" --collect --property=UMask=0022 "${wenv[@]}" \
@@ -431,13 +433,13 @@ start)
 	fi
 	;;
 watch)
-	# Runs beside a phone (unit agent-sim-watch-DEVICE, started by `start`, ended by `stop`; AGENT_SIM_WATCH=0: none)
+	# Runs beside a phone (unit simshot-watch-DEVICE, started by `start`, ended by `stop`; SIMSHOT_WATCH=0: none)
 	# and brings it back when, after the boot, backboardd stops serving the touch socket: a phone whose Darling server
 	# died (patches/x86sim/0004 fixes the cause measured with eight phones), or whose backboardd died and was not
 	# started again, drew no new frame and took no touch until someone restarted it. Checks every
-	# AGENT_SIM_WATCH_SECS (5) s without touching the phone; three failed checks in a row bring it back (heal_phone
-	# above). Its log: journalctl --user -u agent-sim-watch-DEVICE.
-	every=${AGENT_SIM_WATCH_SECS:-5}
+	# SIMSHOT_WATCH_SECS (5) s without touching the phone; three failed checks in a row bring it back (heal_phone
+	# above). Its log: journalctl --user -u simshot-watch-DEVICE.
+	every=${SIMSHOT_WATCH_SECS:-5}
 	booted=0
 	bad=0
 	while systemctl --user is-active --quiet "$UNIT"; do
@@ -476,7 +478,7 @@ wait)
 			if [ $(($(date +%s) - ring_wait)) -gt 180 ]; then
 				[ "$restarted" = 0 ] || { echo "phone.sh: $DEVICE: Darling did not start" >&2; exit 1; }
 				echo "phone.sh: $DEVICE shows no frame after 3 minutes; restarting it with a new Darling prefix" >&2
-				AGENT_SIM_FRESH_PREFIX=1 "$0" start "$DEVICE" >/dev/null
+				SIMSHOT_FRESH_PREFIX=1 "$0" start "$DEVICE" >/dev/null
 				restarted=1
 				ring_wait=$(date +%s)
 			fi

@@ -1,6 +1,6 @@
 # Code of conduct
 
-agent-sim is built in the open by people with different backgrounds and levels of experience. Everyone taking part
+simshot is built in the open by people with different backgrounds and levels of experience. Everyone taking part
 (in issues, pull requests, discussions and anywhere else the project is represented) is expected to:
 
 - be respectful and patient, and assume good intent;

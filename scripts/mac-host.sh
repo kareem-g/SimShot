@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Build the host side of `agent-sim mac`: QEMU with Reims vGPU's paravirtual Apple GPU on metal2vulkan, reims-ctl and
+# Build the host side of `simshot mac`: QEMU with Reims vGPU's paravirtual Apple GPU on metal2vulkan, reims-ctl and
 # reims-util (they make the VM's OpenCore image and fetch macOS's recovery image from Apple), and the tools the
 # unattended install reads the screen with. Re-runnable: each step skips what is already done.
 #
@@ -8,12 +8,12 @@
 #   scripts/mac-host.sh reims      Reims vGPU, its QEMU, reims-ctl and reims-util only
 #
 # These are separate programs, fetched and built from their own repositories under their own licenses
-# (GPL-2.0-or-later OR LGPL-3.0-or-later; QEMU GPL-2.0). agent-sim runs them; it never links them.
+# (GPL-2.0-or-later OR LGPL-3.0-or-later; QEMU GPL-2.0). simshot runs them; it never links them.
 #
 # Environment:
 #   REIMS_REF                   the reims-vgpu commit to build (default: the one this script was tested with)
-#   AGENT_SIM_MAC_HOME          where agent-sim keeps its Macs and the sources (default ~/.local/share/agent-sim/mac)
-#   AGENT_SIM_MAC_SKIP_APT=1    don't install packages
+#   SIMSHOT_MAC_HOME          where simshot keeps its Macs and the sources (default ~/.local/share/simshot/mac)
+#   SIMSHOT_MAC_SKIP_APT=1    don't install packages
 #
 # Needs: Ubuntu 24.04 or newer on x86-64, KVM, about 25 GB free for the build. No GPU: without one, Mesa's lavapipe
 # runs the guest's Metal on the CPU; with one, its Vulkan driver is used.
@@ -21,7 +21,7 @@ set -Eeuo pipefail
 
 REIMS_REPO=https://github.com/steelbrain/reims-vgpu
 REIMS_REF=${REIMS_REF:-d6511054f51ba84011a4823b515c257aa9a0694b}
-MAC_HOME=${AGENT_SIM_MAC_HOME:-${XDG_DATA_HOME:-$HOME/.local/share}/agent-sim/mac}
+MAC_HOME=${SIMSHOT_MAC_HOME:-${XDG_DATA_HOME:-$HOME/.local/share}/simshot/mac}
 SRC=$MAC_HOME/src/reims-vgpu
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 PATCHES=$HERE/../patches/reims-qemu
@@ -32,7 +32,7 @@ die() { printf 'mac-host.sh: %s\n' "$*" >&2; exit 1; }
 [ "$(uname -s)/$(uname -m)" = Linux/x86_64 ] || die "a macOS VM needs an x86-64 Linux host"
 
 deps() {
-	[ "${AGENT_SIM_MAC_SKIP_APT:-0}" = 1 ] && return 0
+	[ "${SIMSHOT_MAC_SKIP_APT:-0}" = 1 ] && return 0
 	command -v apt-get >/dev/null || { echo "not Debian/Ubuntu: install the equivalents of the packages in $0 yourself"; return 0; }
 	# Reims's build (QEMU, SDL3, the library), the screen's OCR (tesseract), and lavapipe for hosts without a GPU.
 	local pkgs=(build-essential git curl ca-certificates pkg-config python3 python3-venv ninja-build flex bison bzip2
@@ -74,7 +74,7 @@ reims() {
 		log "Fetching Reims's QEMU"
 		git -C "$SRC" submodule update --init --depth 1 vendor/qemu || git -C "$SRC" submodule update --init vendor/qemu
 	fi
-	# agent-sim's QEMU patches: idempotent (a patch already in is skipped)
+	# simshot's QEMU patches: idempotent (a patch already in is skipped)
 	local p
 	for p in "$PATCHES"/*.patch; do
 		if git -C "$SRC/vendor/qemu" apply --reverse --check "$p" 2>/dev/null; then continue; fi
@@ -82,7 +82,7 @@ reims() {
 		git -C "$SRC/vendor/qemu" apply "$p"
 	done
 	log "Building Reims vGPU on Vulkan, its QEMU, reims-ctl and reims-util (20-60 minutes the first time)"
-	# Our own checks (agent-sim mac doctor) cover the host; Reims's refuse kernels before 7.2, which a CPU Vulkan
+	# Our own checks (simshot mac doctor) cover the host; Reims's refuse kernels before 7.2, which a CPU Vulkan
 	# device doesn't need.
 	(cd "$SRC" && REIMS_INSTALL_SKIP_HOST_CHECKS=1 scripts/install-ctl.sh --yes)
 	local q
@@ -99,4 +99,4 @@ reims) reims ;;
 all) deps && reims ;;
 *) die "usage: $0 [deps|reims]" ;;
 esac
-log "Done. Next: agent-sim mac doctor"
+log "Done. Next: simshot mac doctor"

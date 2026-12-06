@@ -1,0 +1,209 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>simshot</title>
+<style>
+  :root { color-scheme: dark; --bg: #0e0e10; --frame: #1d1d21; --edge: #2c2c31; --text: #9a9aa2; }
+  * { box-sizing: border-box; }
+  body { margin: 0; height: 100vh; background: var(--bg); color: var(--text);
+         font: 13px/1.4 system-ui, sans-serif; display: flex; flex-direction: column;
+         align-items: center; justify-content: center; gap: 12px; overflow: hidden; }
+  #phone { height: calc(100vh - 72px); aspect-ratio: 1206 / 2622; border-radius: 48px; padding: 10px;
+           background: var(--frame); box-shadow: 0 0 0 1px var(--edge), 0 20px 60px #000a; }
+  canvas { width: 100%; height: 100%; border-radius: 38px; display: block; background: #000;
+           touch-action: none; user-select: none; cursor: default; }
+  .bar { display: flex; gap: 8px; align-items: center; }
+  button { background: var(--frame); color: #ddd; border: 1px solid var(--edge); border-radius: 8px;
+           padding: 6px 12px; font: inherit; }
+  button:active { background: var(--edge); }
+  #stats { font-variant-numeric: tabular-nums; min-width: 260px; }
+  #note { position: fixed; top: 12px; }
+</style>
+</head>
+<body>
+<div id="note"></div>
+<div id="phone"><canvas id="screen" tabindex="0"></canvas></div>
+<div class="bar">
+  <button data-button="home">Home</button>
+  <button data-button="lock">Lock</button>
+  <span id="stats">connecting…</span>
+</div>
+<script>
+"use strict";
+const canvas = document.getElementById("screen");
+const phone = document.getElementById("phone");
+const ctx = canvas.getContext("2d", { alpha: false, desynchronized: true });
+const stats = document.getElementById("stats");
+const note = document.getElementById("note");
+const base = location.pathname.endsWith("/") ? location.pathname : location.pathname + "/";
+const wsUrl = (location.protocol === "https:" ? "wss://" : "ws://") + location.host + base + "ws";
+// Filled in by the server: true when `serve --view-only` (the page shows the screen but
+// sends no input back to the phone).
+const VIEW_ONLY = {{VIEW_ONLY}};
+
+if (!("VideoDecoder" in window)) note.textContent = "This browser has no WebCodecs: use a recent Chrome, Edge or Safari.";
+if (VIEW_ONLY) {
+  document.querySelector(".bar").style.display = "none";
+  note.textContent = "View-only preview";
+}
+
+let ws, decoder = null, codec = null, waitingKey = true;
+let frames = 0, bytes = 0, lastLatency = 0, lastEncode = 0;
+
+// avc1.PPCCLL from the SPS (NAL type 7) of a keyframe
+function codecOf(data) {
+  for (let i = 0; i + 4 < data.length; i++) {
+    if (data[i] === 0 && data[i + 1] === 0 && data[i + 2] === 1 && (data[i + 3] & 0x1f) === 7) {
+      const h = (b) => b.toString(16).padStart(2, "0");
+      return "avc1." + h(data[i + 4]) + h(data[i + 5]) + h(data[i + 6]);
+    }
+  }
+  return null;
+}
+
+function startDecoder(c) {
+  if (decoder && decoder.state !== "closed") decoder.close();
+  decoder = new VideoDecoder({
+    output: (f) => {
+      if (canvas.width !== f.displayWidth || canvas.height !== f.displayHeight) {
+        canvas.width = f.displayWidth; canvas.height = f.displayHeight;
+        phone.style.aspectRatio = `${f.displayWidth} / ${f.displayHeight}`;
+      }
+      ctx.drawImage(f, 0, 0);
+      f.close();
+      frames++;
+    },
+    error: (e) => { console.warn(e); decoder = null; askKeyframe(); },
+  });
+  decoder.configure({ codec: c, optimizeForLatency: true });
+  codec = c;
+}
+
+function askKeyframe() {
+  waitingKey = true;
+  if (ws && ws.readyState === 1) ws.send(JSON.stringify({ t: "keyframe" }));
+}
+
+function connect() {
+  ws = new WebSocket(wsUrl);
+  ws.binaryType = "arraybuffer";
+  ws.onopen = () => { note.textContent = VIEW_ONLY ? "View-only preview" : ""; waitingKey = true; };
+  ws.onclose = () => { stats.textContent = "reconnecting…"; setTimeout(connect, 1000); };
+  ws.onmessage = (ev) => {
+    if (typeof ev.data === "string") return;
+    const view = new DataView(ev.data);
+    const key = (view.getUint8(0) & 1) === 1;
+    const seq = view.getBigUint64(1, true);
+    const published = Number(view.getBigUint64(9, true) / 1000000n);
+    const sent = Number(view.getBigUint64(17, true) / 1000000n);
+    const data = new Uint8Array(ev.data, 25);
+    bytes += ev.data.byteLength;
+    if (waitingKey && !key) return;
+    if (key) {
+      const c = codecOf(data);
+      if (c && (!decoder || c !== codec)) startDecoder(c);
+      waitingKey = false;
+    }
+    if (!decoder || decoder.state !== "configured") return;
+    decoder.decode(new EncodedVideoChunk({ type: key ? "key" : "delta", timestamp: Number(seq) * 1000, data }));
+    lastEncode = sent - published;
+    lastLatency = Date.now() - published;
+  };
+}
+connect();
+
+setInterval(() => {
+  if (ws.readyState !== 1) return;
+  stats.textContent = `${frames} fps · ${Math.round(bytes * 8 / 1000)} kbps · encode ${lastEncode} ms · ` +
+    `screen→here ≈${lastLatency} ms`;
+  frames = 0; bytes = 0;
+}, 1000);
+
+function send(msg) { if (VIEW_ONLY) return; if (ws.readyState === 1) ws.send(JSON.stringify(msg)); }
+function pos(e) {
+  const r = canvas.getBoundingClientRect();
+  return { x: (e.clientX - r.left) / r.width, y: (e.clientY - r.top) / r.height };
+}
+let down = false, pending = null;
+canvas.addEventListener("pointerdown", (e) => {
+  down = true; canvas.setPointerCapture(e.pointerId); canvas.focus();
+  send({ t: "touch", p: "down", ...pos(e) });
+});
+canvas.addEventListener("pointermove", (e) => {
+  if (!down) return;
+  // one move per animation frame: the latest position wins
+  if (!pending) requestAnimationFrame(() => { send({ t: "touch", p: "move", ...pending }); pending = null; });
+  pending = pos(e);
+});
+const release = (e) => {
+  if (!down) return;
+  down = false;
+  if (pending) { send({ t: "touch", p: "move", ...pending }); pending = null; }
+  send({ t: "touch", p: "up", ...pos(e) });
+};
+canvas.addEventListener("pointerup", release);
+canvas.addEventListener("pointercancel", release);
+
+// A trackpad or mouse wheel scrolls the phone with a finger drag: down where the pointer is, moved by the scroll,
+// lifted once the scrolling stops. The finger is lifted and put back near the middle before it reaches an edge
+// (an edge drag would be a system gesture).
+// The finger glides toward where the wheel points, at most STEP of the screen per animation frame, as a real drag
+// does; a big jump from a mouse wheel becomes a short swipe instead of a teleport.
+const STEP = 0.035, clamp = (v, a, b) => Math.min(Math.max(v, a), b);
+let wheel = null;
+canvas.addEventListener("wheel", (e) => {
+  e.preventDefault();
+  if (down) return;
+  const r = canvas.getBoundingClientRect();
+  const k = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? r.height : 1;
+  if (!wheel) {
+    const p = pos(e);
+    const x = clamp(p.x, 0.15, 0.85), y = clamp(p.y, 0.2, 0.8);
+    wheel = { x, y, tx: x, ty: y, placed: false, last: 0 };
+    requestAnimationFrame(glide);
+  }
+  wheel.tx -= (e.deltaX * k) / r.width;
+  wheel.ty -= (e.deltaY * k) / r.height;
+  wheel.last = performance.now();
+}, { passive: false });
+
+function glide() {
+  const w = wheel;
+  if (!w) return;
+  if (!w.placed) { send({ t: "touch", p: "down", x: w.x, y: w.y }); w.placed = true; }
+  const dx = w.tx - w.x, dy = w.ty - w.y, d = Math.hypot(dx, dy);
+  if (d > 1e-4) {
+    const f = Math.min(1, STEP / d);
+    w.x += dx * f; w.y += dy * f;
+    send({ t: "touch", p: "move", x: w.x, y: w.y });
+  }
+  if (w.x < 0.08 || w.x > 0.92 || w.y < 0.1 || w.y > 0.9) {
+    // lift before the edge, then carry on from the middle with the distance still to go
+    send({ t: "touch", p: "up", x: clamp(w.x, 0.08, 0.92), y: clamp(w.y, 0.1, 0.9) });
+    w.tx += 0.5 - w.x; w.ty += 0.5 - w.y; w.x = 0.5; w.y = 0.5; w.placed = false;
+  } else if (d <= 1e-4 && performance.now() - w.last > 120) {
+    send({ t: "touch", p: "up", x: w.x, y: w.y });
+    wheel = null;
+    return;
+  }
+  requestAnimationFrame(glide);
+}
+
+for (const b of document.querySelectorAll("[data-button]")) {
+  b.addEventListener("pointerdown", () => send({ t: "button", b: b.dataset.button, d: true }));
+  b.addEventListener("pointerup", () => send({ t: "button", b: b.dataset.button, d: false }));
+}
+
+document.addEventListener("keydown", (e) => {
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  const s = e.key.length === 1 ? e.key : e.key === "Enter" ? "\n" : e.key === "Backspace" ? "\b" :
+    e.key === "Tab" ? "\t" : "";
+  if (!s) return;
+  e.preventDefault();
+  send({ t: "text", s });
+});
+</script>
+</body>
+</html>
