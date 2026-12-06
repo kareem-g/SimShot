@@ -35,13 +35,13 @@ fn tools() -> Value {
         tool(
             "screenshot",
             "The phone's screen as a PNG image. Prefer snapshot; use this to check visual details.",
-            json!({}),
+            json!({"display": {"type": "integer", "description": "Display to capture: 1 is the outer display, 2 is a foldable's inner display (default 1)"}}),
             &[]
         ),
         tool(
             "tap",
             "Tap an element: a reference from the last snapshot (@e3), text an element's label/value/id contains, or a point as \"x y\" in screen points.",
-            json!({"target": {"type": "string"}, "hold_ms": {"type": "integer", "description": "Hold time; 600+ is a long press"}}),
+            json!({"target": {"type": "string"}, "hold_ms": {"type": "integer", "description": "Hold time; 600+ is a long press"}, "display": {"type": "integer", "description": "Display to tap: 1 is the outer display, 2 is a foldable's inner display, which takes a point as \"x y\" in its points (default 1)"}}),
             &["target"]
         ),
         tool(
@@ -88,6 +88,27 @@ fn tools() -> Value {
             "Rotate the phone 90 degrees left (counterclockwise) or right (clockwise).",
             json!({"direction": {"type": "string", "enum": ["left", "right"]}}),
             &["direction"]
+        ),
+        tool(
+            "fold",
+            "Fold the iPhone Duo closed (the hinge to 0 degrees).",
+            json!({}),
+            &[]
+        ),
+        tool(
+            "unfold",
+            "Open the iPhone Duo flat (the hinge to 180 degrees).",
+            json!({}),
+            &[]
+        ),
+        tool(
+            "hinge",
+            "Get or set the iPhone Duo's hinge angle in degrees: 0 is folded closed, 180 is open flat. Omit degrees to read the current hinge state.",
+            json!({
+                "degrees": {"type": "number", "description": "Angle 0..180"},
+                "ms": {"type": "integer", "description": "How long the move takes in ms (default 600)"}
+            }),
+            &[]
         ),
         tool(
             "press",
@@ -333,11 +354,17 @@ fn call(default_device: &str, name: &str, args: &Value) -> Result<Value> {
     let text = |t: String| Ok(json!([{"type": "text", "text": t}]));
     match name {
         "snapshot" => text(cmd::snapshot(&dev, false)?),
-        "screenshot" => Ok(json!([{
-            "type": "image",
-            "mimeType": "image/png",
-            "data": b64(&cmd::screenshot_png(&dev)?),
-        }])),
+        "screenshot" => {
+            let display = args
+                .get("display")
+                .and_then(Value::as_u64)
+                .unwrap_or(1) as u32;
+            Ok(json!([{
+                "type": "image",
+                "mimeType": "image/png",
+                "data": b64(&cmd::screenshot_png(&dev, display)?),
+            }]))
+        }
         "tap" => {
             let target: Vec<String> = s(args, "target")?
                 .split_whitespace()
@@ -349,7 +376,11 @@ fn call(default_device: &str, name: &str, args: &Value) -> Result<Value> {
                 vec![s(args, "target")?.to_string()]
             };
             let hold = args.get("hold_ms").and_then(Value::as_u64).unwrap_or(80);
-            let done = cmd::tap(&dev, &target, hold)?;
+            let display = args
+                .get("display")
+                .and_then(Value::as_u64)
+                .unwrap_or(1) as u32;
+            let done = cmd::tap(&dev, &target, hold, display)?;
             then_snapshot(&dev, done)
         }
         "type" => {
@@ -396,6 +427,16 @@ fn call(default_device: &str, name: &str, args: &Value) -> Result<Value> {
         "rotate" => {
             let done = cmd::rotate_device(&dev, s(args, "direction")?)?;
             then_snapshot(&dev, done)
+        }
+        "fold" => text(cmd::fold_device(&dev)?),
+        "unfold" => text(cmd::unfold_device(&dev)?),
+        "hinge" => {
+            let degrees = args.get("degrees").and_then(Value::as_f64);
+            let ms = args.get("ms").and_then(Value::as_u64).unwrap_or(600);
+            match degrees {
+                Some(d) => text(cmd::set_hinge(&dev, d, ms)?),
+                None => text(cmd::hinge_state(&dev)?),
+            }
         }
         "press" => {
             let done = cmd::press(&dev, s(args, "button")?)?;
@@ -649,6 +690,9 @@ mod tests {
             "pinch",
             "orientation",
             "rotate",
+            "fold",
+            "unfold",
+            "hinge",
             "press",
             "launch",
             "terminate",

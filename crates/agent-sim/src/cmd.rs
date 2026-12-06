@@ -105,6 +105,67 @@ pub fn set_orientation(dev: &Device, name: Option<&str>) -> Result<String> {
     })
 }
 
+/// A foldable's hinge state from its angle: closed at 5 degrees or less, open at 170 or more
+/// (the engine's device state B: 1 Closed, 2 PartiallyOpen, 3 OpenFlat).
+pub fn hinge_name(degrees: f64) -> &'static str {
+    if degrees <= 5.0 {
+        "closed"
+    } else if degrees >= 170.0 {
+        "open"
+    } else {
+        "partially open"
+    }
+}
+
+/// The Duo's hinge angle in degrees, from the engine's hinge file (written on every fold move).
+pub fn hinge_degrees(dev: &Device) -> Result<f64> {
+    let text = std::fs::read_to_string(dev.hinge_path()?)
+        .context("no hinge file: is this a foldable, and is the phone running?")?;
+    text.trim()
+        .parse::<f64>()
+        .context("hinge file is not a number")
+}
+
+/// The Duo's hinge as `90.0° (partially open)`.
+pub fn hinge_state(dev: &Device) -> Result<String> {
+    let deg = hinge_degrees(dev)?;
+    Ok(format!("{deg:.1}° ({})", hinge_name(deg)))
+}
+
+/// What a fold/unfold/hinge move reports once it settles: the new hinge state, or the move
+/// itself when the phone never wrote a hinge file (not a foldable, or not running).
+fn hinge_after(dev: &Device, done: &str) -> String {
+    match hinge_state(dev) {
+        Ok(state) => format!("{done} ({state})"),
+        Err(_) => format!("{done} (hinge state unknown)"),
+    }
+}
+
+/// Fold the Duo closed (the hinge to 0°) and report the hinge once it settles.
+pub fn fold_device(dev: &Device) -> Result<String> {
+    hid(dev).fold()?;
+    std::thread::sleep(Duration::from_millis(700));
+    Ok(hinge_after(dev, "folded"))
+}
+
+/// Open the Duo flat (the hinge to 180°) and report the hinge once it settles.
+pub fn unfold_device(dev: &Device) -> Result<String> {
+    hid(dev).unfold()?;
+    std::thread::sleep(Duration::from_millis(700));
+    Ok(hinge_after(dev, "unfolded"))
+}
+
+/// Move the Duo's hinge to `degrees` (0 folded .. 180 flat) over `ms` milliseconds and report
+/// the hinge once it settles.
+pub fn set_hinge(dev: &Device, degrees: f64, ms: u64) -> Result<String> {
+    if !(0.0..=180.0).contains(&degrees) {
+        bail!("hinge angle must be 0..180 degrees (got {degrees})");
+    }
+    hid(dev).hinge(degrees, ms)?;
+    std::thread::sleep(Duration::from_millis(ms + 100));
+    Ok(hinge_after(dev, &format!("hinge {degrees:.1}°")))
+}
+
 /// Turns the phone 90 degrees left (counterclockwise) or right (clockwise) and returns the new orientation.
 pub fn rotate_device(dev: &Device, direction: &str) -> Result<String> {
     if !matches!(direction, "left" | "right") {
@@ -149,17 +210,29 @@ pub(crate) fn upright_bounds(scr: Screen, orientation: &str) -> (f64, f64) {
 }
 
 /// The screen as a PNG, upright as the user sees it: turned with the phone, as Apple's Simulator turns its window.
-pub fn screenshot_png(dev: &Device) -> Result<Vec<u8>> {
-    let mut ring = Ring::new(&dev.ring_path()?);
-    let frame = ring
-        .latest()
-        .context("no frame yet: is the phone running?")?;
+/// Display 1 is the outer display; a foldable's inner display (2) is captured as its own frame,
+/// already upright for its own orientation.
+pub fn screenshot_png(dev: &Device, display: u32) -> Result<Vec<u8>> {
+    let mut ring = Ring::new(&dev.ring_path_for(display)?);
+    let frame = ring.latest().with_context(|| {
+        if display > 1 {
+            format!(
+                "no frame on display {display} yet: is the phone unfolded, and is it running?"
+            )
+        } else {
+            "no frame yet: is the phone running?".to_string()
+        }
+    })?;
     let (w, h) = (frame.width, frame.height);
     let mut rgb = Vec::with_capacity(w * h * 3);
     for px in frame.bgra.chunks_exact(4) {
         rgb.extend_from_slice(&[px[2], px[1], px[0]]);
     }
-    let (rgb, w, h) = rotate(rgb, w, h, &current_orientation(dev));
+    let (rgb, w, h) = if display > 1 {
+        (rgb, w, h)
+    } else {
+        rotate(rgb, w, h, &current_orientation(dev))
+    };
     let mut png_bytes = Vec::new();
     let mut enc = png::Encoder::new(&mut png_bytes, w as u32, h as u32);
     enc.set_color(png::ColorType::Rgb);
@@ -205,9 +278,9 @@ fn rotate(src: Vec<u8>, w: usize, h: usize, orientation: &str) -> (Vec<u8>, usiz
     }
 }
 
-pub fn screenshot(dev: &Device, out: Option<PathBuf>) -> Result<String> {
+pub fn screenshot(dev: &Device, out: Option<PathBuf>, display: u32) -> Result<String> {
     let out = out.unwrap_or_else(|| PathBuf::from("screenshot.png"));
-    std::fs::write(&out, screenshot_png(dev)?)
+    std::fs::write(&out, screenshot_png(dev, display)?)
         .with_context(|| format!("writing {}", out.display()))?;
     Ok(out.display().to_string())
 }
@@ -285,7 +358,28 @@ fn hid(dev: &Device) -> Hid {
     phone::hid(dev)
 }
 
-pub fn tap(dev: &Device, target: &[String], hold_ms: u64) -> Result<String> {
+/// Tap on display `display` (1 is the outer display; 2 is a foldable's inner display). Element
+/// references and text matches resolve against the outer display's accessibility tree, so a tap
+/// on the inner display takes a point (`X Y` in that display's points).
+pub fn tap(dev: &Device, target: &[String], hold_ms: u64, display: u32) -> Result<String> {
+    if display > 1 {
+        if target.len() != 2 {
+            bail!("tapping display {display} takes a point: `tap --display {display} X Y` (element references resolve on the outer display)");
+        }
+        let x: f64 = target[0]
+            .parse()
+            .with_context(|| format!("tap point {:?} is not a number", target[0]))?;
+        let y: f64 = target[1]
+            .parse()
+            .with_context(|| format!("tap point {:?} is not a number", target[1]))?;
+        let scr = Screen::of_display(dev, display)?;
+        let (u, v) = scr.unit(x, y);
+        let mut h = hid(dev);
+        h.touch_on(display, "down", u, v)?;
+        std::thread::sleep(Duration::from_millis(hold_ms.max(80)));
+        h.touch_on(display, "up", u, v)?;
+        return Ok(format!("tapped ({x:.0},{y:.0}) on display {display}"));
+    }
     let (x, y, what, role, orient) = point_role(dev, target)?;
     let scr = Screen::of(dev)?;
     let orient = orient.unwrap_or_else(|| input_orientation(dev));
@@ -1725,12 +1819,23 @@ pub fn encode_mp4(
 #[cfg(test)]
 mod tests {
     use super::{
-        RELAUNCH_SETTLE, TestRun, TypeStep, drag_progress, is_unknown_command, launch_args,
-        parse_lat_lon, record_vf, rotate, scroll_segment, settle_left, test_args, type_steps,
-        upright_bounds, upright_to_panel, validate_key_text, validate_pinch, validate_privacy,
-        validate_push_payload,
+        RELAUNCH_SETTLE, TestRun, TypeStep, drag_progress, hinge_name, is_unknown_command,
+        launch_args, parse_lat_lon, record_vf, rotate, scroll_segment, settle_left, test_args,
+        type_steps, upright_bounds, upright_to_panel, validate_key_text, validate_pinch,
+        validate_privacy, validate_push_payload,
     };
     use std::time::Duration;
+
+    #[test]
+    fn hinge_names_follow_the_engine_device_state() {
+        assert_eq!(hinge_name(0.0), "closed");
+        assert_eq!(hinge_name(5.0), "closed");
+        assert_eq!(hinge_name(5.1), "partially open");
+        assert_eq!(hinge_name(90.0), "partially open");
+        assert_eq!(hinge_name(169.9), "partially open");
+        assert_eq!(hinge_name(170.0), "open");
+        assert_eq!(hinge_name(180.0), "open");
+    }
 
     #[test]
     fn launch_args_forwards_logs_env_and_app_args() {

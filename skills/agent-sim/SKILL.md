@@ -41,6 +41,8 @@ Every command takes `--device NAME` (default `p`, or `$AGENT_SIM_DEVICE`).
   `agent-sim env --appearance light --status-bar-time 9:41` first makes the screen repeatable.
 - `agent-sim artifacts collect DIR --bundle-id ID` saves the screen, its text, the app's logs and the phone's state
   when reporting a bug.
+- Foldables: `agent-sim fold`, `agent-sim unfold`, `agent-sim hinge 90` (or `agent-sim hinge` to read the angle)
+  on an iPhone Duo; `screenshot --display 2` and `tap --display 2 X Y` capture and tap the inner display.
 - As an MCP server (`agent-sim mcp`) the same commands are tools, and actions return the next snapshot.
 
 ## A real Mac (when Xcode or Apple's own Simulator is needed)

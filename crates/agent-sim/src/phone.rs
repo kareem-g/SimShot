@@ -43,6 +43,23 @@ impl Screen {
         })
     }
 
+    /// The screen in points of display `display`: display 1 is sim.env's main screen; a
+    /// foldable's inner display (2) comes from its frame ring, whose pixels are at 3x (the Duo
+    /// inner panel's scale: a 2007x2853 frame is 669x951 points).
+    pub fn of_display(dev: &Device, display: u32) -> Result<Self> {
+        if display <= 1 {
+            return Self::of(dev);
+        }
+        let mut ring = crate::ring::Ring::new(&dev.ring_path_for(display)?);
+        let frame = ring.latest().context(
+            "no frame on that display yet: is the phone unfolded, and is it running?",
+        )?;
+        Ok(Self {
+            width: frame.width as f64 / 3.0,
+            height: frame.height as f64 / 3.0,
+        })
+    }
+
     /// A point in screen points as simhid's 0..1 coordinates.
     pub fn unit(&self, x: f64, y: f64) -> (f64, f64) {
         (x / self.width, y / self.height)

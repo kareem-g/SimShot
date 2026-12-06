@@ -105,6 +105,9 @@ enum Command {
         /// Write the screenshot as the baseline when there is none yet, and pass.
         #[arg(long, requires = "compare")]
         update: bool,
+        /// Display to capture: 1 is the outer display, 2 is a foldable's inner display.
+        #[arg(long, default_value_t = 1)]
+        display: u32,
     },
     /// Tap an element (@e3 from the last snapshot), a point (x y, in screen points), or the first element whose
     /// text matches.
@@ -114,6 +117,9 @@ enum Command {
         /// Hold for this long (a long press).
         #[arg(long, default_value_t = 80)]
         hold_ms: u64,
+        /// Display to tap: 1 is the outer display, 2 is a foldable's inner display (takes a point, X Y).
+        #[arg(long, default_value_t = 1)]
+        display: u32,
     },
     /// Type text into the focused field (\n is Return).
     Type {
@@ -157,6 +163,19 @@ enum Command {
     Rotate {
         #[arg(value_parser = ["left", "right"])]
         direction: String,
+    },
+    /// Fold the iPhone Duo closed (the hinge to 0 degrees).
+    Fold,
+    /// Open the iPhone Duo flat (the hinge to 180 degrees).
+    Unfold,
+    /// Print or set the iPhone Duo's hinge angle in degrees (0 folded .. 180 flat).
+    Hinge {
+        /// The angle to move to; omit to print the current hinge state.
+        #[arg(value_parser = parse_hinge_degrees)]
+        degrees: Option<f64>,
+        /// How long the move takes, in milliseconds.
+        #[arg(long, default_value_t = 600)]
+        ms: u64,
     },
     /// Press a button: home, lock, volup, voldown, siri, action...
     Press { button: String },
@@ -486,6 +505,18 @@ fn random_token() -> Result<String> {
     Ok(b.iter().map(|x| format!("{x:02x}")).collect())
 }
 
+/// A hinge angle for the CLI: a number in 0..=180 degrees.
+fn parse_hinge_degrees(s: &str) -> Result<f64, String> {
+    let d: f64 = s
+        .parse()
+        .map_err(|_| format!("{s:?} is not a number of degrees"))?;
+    if (0.0..=180.0).contains(&d) {
+        Ok(d)
+    } else {
+        Err(format!("hinge angle must be 0..180 degrees (got {d})"))
+    }
+}
+
 fn say(r: Result<String>) -> Result<()> {
     println!("{}", r?);
     Ok(())
@@ -693,8 +724,11 @@ fn main() -> Result<()> {
         Command::Status => cmd::status(),
         Command::Snapshot { json } => say(cmd::snapshot(&dev()?, json)),
         Command::Screenshot {
-            out, compare: None, ..
-        } => say(cmd::screenshot(&dev()?, out)),
+            out,
+            compare: None,
+            display,
+            ..
+        } => say(cmd::screenshot(&dev()?, out, display)),
         Command::Screenshot {
             out,
             compare: Some(baseline),
@@ -704,10 +738,11 @@ fn main() -> Result<()> {
             mask,
             image,
             update,
+            ..
         } => {
             let actual = match image {
                 Some(p) => std::fs::read(&p).with_context(|| format!("reading {}", p.display()))?,
-                None => cmd::screenshot_png(&dev()?)?,
+                None => cmd::screenshot_png(&dev()?, 1)?,
             };
             if let Some(o) = &out {
                 std::fs::write(o, &actual).with_context(|| format!("writing {}", o.display()))?;
@@ -733,7 +768,11 @@ fn main() -> Result<()> {
             }
             Ok(())
         }
-        Command::Tap { target, hold_ms } => say(cmd::tap(&dev()?, &target, hold_ms)),
+        Command::Tap {
+            target,
+            hold_ms,
+            display,
+        } => say(cmd::tap(&dev()?, &target, hold_ms, display)),
         Command::Type { text, keys } => {
             say(cmd::type_text(&dev()?, &text.replace("\\n", "\n"), keys))
         }
@@ -742,6 +781,12 @@ fn main() -> Result<()> {
         Command::Pinch { cx, cy, r1, r2, ms } => say(cmd::pinch(&dev()?, cx, cy, r1, r2, ms)),
         Command::Orientation { name } => say(cmd::set_orientation(&dev()?, name.as_deref())),
         Command::Rotate { direction } => say(cmd::rotate_device(&dev()?, &direction)),
+        Command::Fold => say(cmd::fold_device(&dev()?)),
+        Command::Unfold => say(cmd::unfold_device(&dev()?)),
+        Command::Hinge { degrees, ms } => say(match degrees {
+            Some(d) => cmd::set_hinge(&dev()?, d, ms),
+            None => cmd::hinge_state(&dev()?),
+        }),
         Command::Press { button } => say(cmd::press(&dev()?, &button)),
         Command::Install { path } => say(cmd::install(&dev()?, &path)),
         Command::Uninstall { bundle_id } => say(cmd::uninstall(&dev()?, &bundle_id)),
@@ -923,26 +968,81 @@ mod tests {
             vec!["agent-sim", "tap", "--hold-ms", "900", "Settings"],
         ] {
             match Cli::parse_from(argv).command {
-                Command::Tap { target, hold_ms } => {
+                Command::Tap {
+                    target,
+                    hold_ms,
+                    display,
+                } => {
                     assert_eq!(target, vec!["Settings"]);
                     assert_eq!(hold_ms, 900);
+                    assert_eq!(display, 1);
                 }
                 _ => panic!("expected Tap"),
             }
         }
         match Cli::parse_from(["agent-sim", "tap", "200", "400", "--hold-ms", "650"]).command {
-            Command::Tap { target, hold_ms } => {
+            Command::Tap {
+                target,
+                hold_ms,
+                display,
+            } => {
                 assert_eq!(target, vec!["200", "400"]);
                 assert_eq!(hold_ms, 650);
+                assert_eq!(display, 1);
             }
             _ => panic!("expected Tap"),
         }
         match Cli::parse_from(["agent-sim", "tap", "--", "-5%"]).command {
-            Command::Tap { target, hold_ms } => {
+            Command::Tap {
+                target,
+                hold_ms,
+                display,
+            } => {
                 assert_eq!(target, vec!["-5%"]);
                 assert_eq!(hold_ms, 80);
+                assert_eq!(display, 1);
             }
             _ => panic!("expected Tap"),
         }
+        match Cli::parse_from(["agent-sim", "tap", "--display", "2", "300", "400"]).command {
+            Command::Tap {
+                target,
+                hold_ms,
+                display,
+            } => {
+                assert_eq!(target, vec!["300", "400"]);
+                assert_eq!(hold_ms, 80);
+                assert_eq!(display, 2);
+            }
+            _ => panic!("expected Tap"),
+        }
+    }
+
+    #[test]
+    fn fold_unfold_and_hinge_parse() {
+        match Cli::parse_from(["agent-sim", "fold"]).command {
+            Command::Fold => {}
+            _ => panic!("expected Fold"),
+        }
+        match Cli::parse_from(["agent-sim", "unfold"]).command {
+            Command::Unfold => {}
+            _ => panic!("expected Unfold"),
+        }
+        match Cli::parse_from(["agent-sim", "hinge"]).command {
+            Command::Hinge { degrees, ms } => {
+                assert_eq!(degrees, None);
+                assert_eq!(ms, 600);
+            }
+            _ => panic!("expected Hinge"),
+        }
+        match Cli::parse_from(["agent-sim", "hinge", "90", "--ms", "1200"]).command {
+            Command::Hinge { degrees, ms } => {
+                assert_eq!(degrees, Some(90.0));
+                assert_eq!(ms, 1200);
+            }
+            _ => panic!("expected Hinge"),
+        }
+        assert!(Cli::try_parse_from(["agent-sim", "hinge", "181"]).is_err());
+        assert!(Cli::try_parse_from(["agent-sim", "hinge", "-1"]).is_err());
     }
 }

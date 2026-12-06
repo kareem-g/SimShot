@@ -41,6 +41,7 @@ SimShot exists to produce the screenshots App Store Connect asks for, straight f
 - **Agent-driven captures:** install a universal `.ipa`, drive the app over MCP (`snapshot`, `tap`, `type`, `screenshot`), and capture a full customer journey screen by screen.
 - **GPU rendering:** on a host with an NVIDIA GPU the simulator renders through Metal-over-Vulkan instead of CPU, so captures stay fast.
 - **iPad setup:** [docs/IPAD.md](docs/IPAD.md) — device setup, 2048×2732 screenshots, GPU rendering, the JIT shared-cache cap and the AOT rebuild.
+- **iPhone Duo (foldable):** [docs/DUO.md](docs/DUO.md) — fold and unfold the Duo from the CLI or MCP, read its hinge angle, and capture the outer and inner displays separately (1398×2034 and 2007×2853, the sizes App Store Connect lists).
 
 ## Quick start
 
@@ -124,6 +125,9 @@ It prints a URL with an access token. The page streams the screen as H.264 over 
 WebCodecs, so a recent Chrome, Edge or Safari) and sends touches, keys, scrolling and the Home and Lock buttons
 back. Touches that start at a screen edge are system gestures: a swipe up from the bottom goes home. Keep the token
 private.
+
+By default it listens on localhost only (`127.0.0.1:7979`); pass `--listen` with the machine's address to watch
+it from another machine on the same network, and keep the token private either way.
 
 ## Many phones
 
@@ -219,6 +223,7 @@ metal2vulkan. SimShot builds the agent-facing product on top of it:
 - [docs/KNOWN_ISSUES.md](docs/KNOWN_ISSUES.md): what does not work yet and why
 - [docs/ROADMAP.md](docs/ROADMAP.md): what comes next
 - [docs/IPAD.md](docs/IPAD.md): iPad simulators on Ubuntu — device setup, 2048×2732 screenshots, GPU rendering, the JIT shared-cache cap and AOT rebuild
+- [docs/DUO.md](docs/DUO.md): the iPhone Duo foldable — fold/unfold, the hinge angle, outer and inner display captures, the browser preview's display selection
 - [CONTRIBUTING.md](CONTRIBUTING.md) and [SECURITY.md](SECURITY.md)
 
 ## Credits

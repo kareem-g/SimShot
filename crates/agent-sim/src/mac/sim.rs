@@ -245,7 +245,14 @@ pub fn phone_command(device: &str, command: &Command) -> Result<String> {
                 crate::ax::format(&s).trim_end().to_string()
             }
         }
-        Command::Tap { target, hold_ms } => {
+        Command::Tap {
+            target,
+            hold_ms,
+            display,
+        } => {
+            if *display != 1 {
+                bail!("a Mac simulator has one display: --display {display} is for foldables on Linux");
+            }
             let (x, y, what) = t.point(target)?;
             if *hold_ms > 400 {
                 t.ad(&format!("longpress {x:.0} {y:.0} {hold_ms}"))?;

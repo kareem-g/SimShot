@@ -203,7 +203,7 @@ pub fn capture(
         Err(e) => errors.push(format!("{name}: {e:#}")),
     };
     // the screen first: it changes as the run goes on
-    put("screenshot.png", cmd::screenshot_png(dev));
+    put("screenshot.png", cmd::screenshot_png(dev, 1));
     if let Some(r) = ring {
         let p = dir.join("video.mp4");
         put("video.mp4", r.save(&p).and_then(|_| Ok(std::fs::read(&p)?)));

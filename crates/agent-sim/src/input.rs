@@ -188,25 +188,57 @@ impl Hid {
         Ok(())
     }
 
-    /// `phase` is down, move or up; x and y are 0..1 from the top left.
+    /// `phase` is down, move or up; x and y are 0..1 from the top left, on the outer display.
     pub fn touch(&mut self, phase: &str, x: f64, y: f64) -> Result<()> {
+        self.touch_on(1, phase, x, y)
+    }
+
+    /// A touch on display `display` (`phase` is down, move or up; x and y are 0..1 from the top
+    /// left of that display): display 1 is the outer display and takes the plain `touch` line,
+    /// any other display takes simhid's `@<display>` prefix (a foldable's inner display).
+    pub fn touch_on(&mut self, display: u32, phase: &str, x: f64, y: f64) -> Result<()> {
         let (x, y) = (x.clamp(0.0, 1.0), y.clamp(0.0, 1.0));
+        let prefix = if display <= 1 {
+            String::new()
+        } else {
+            format!("@{display} ")
+        };
         match phase {
             "down" => {
                 self.last_down = Instant::now();
-                self.send(&format!("touch down {x:.5} {y:.5} {}", edge(x, y)))
+                self.send(&format!(
+                    "{prefix}touch down {x:.5} {y:.5} {}",
+                    edge(x, y)
+                ))
             }
-            "move" => self.send(&format!("touch move {x:.5} {y:.5}")),
+            "move" => self.send(&format!("{prefix}touch move {x:.5} {y:.5}")),
             "up" => {
                 let held = self.last_down.elapsed();
                 if held < MIN_TAP {
                     std::thread::sleep(MIN_TAP - held);
                 }
                 self.kb_warmed = false;
-                self.send(&format!("touch up {x:.5} {y:.5}"))
+                self.send(&format!("{prefix}touch up {x:.5} {y:.5}"))
             }
             _ => Ok(()),
         }
+    }
+
+    /// Fold a foldable phone closed: the hinge to 0 degrees (simhid's `fold`).
+    pub fn fold(&mut self) -> Result<()> {
+        self.send("fold")
+    }
+
+    /// Open a foldable phone flat: the hinge to 180 degrees (simhid's `unfold`).
+    pub fn unfold(&mut self) -> Result<()> {
+        self.send("unfold")
+    }
+
+    /// Move a foldable's hinge to `degrees` (0 folded .. 180 flat) over `ms` milliseconds
+    /// (simhid's `hinge <degrees> [ms]`, default 600): 100 Hz reports with the velocity and the
+    /// Began / Changed / Ended phases, as a hand opening it.
+    pub fn hinge(&mut self, degrees: f64, ms: u64) -> Result<()> {
+        self.send(&format!("hinge {degrees:.1} {ms}"))
     }
 
     /// Two-finger touch (`phase` is down, move or up); coordinates are 0..1 on the physical panel.
@@ -358,5 +390,40 @@ mod tests {
         assert_eq!(edge(0.5, 0.99), "bottom");
         assert_eq!(edge(0.5, 0.01), "top");
         assert_eq!(edge(0.5, 0.5), "none");
+    }
+
+    /// The foldable lines simhid understands: fold, unfold, hinge with degrees and duration, and
+    /// a touch on another display with the @N prefix.
+    #[test]
+    fn foldable_lines() {
+        use std::io::{BufRead, BufReader};
+        use std::os::unix::net::UnixListener;
+        use std::sync::mpsc;
+
+        let d = scratch("fold");
+        let path = d.join("simhid.sock");
+        let listener = UnixListener::bind(&path).unwrap();
+        let (tx, rx) = mpsc::channel();
+        let handle = std::thread::spawn(move || {
+            let (stream, _) = listener.accept().unwrap();
+            let mut reader = BufReader::new(stream);
+            let mut line = String::new();
+            while reader.read_line(&mut line).unwrap() > 0 {
+                tx.send(line.trim_end().to_string()).unwrap();
+                line.clear();
+            }
+        });
+        let mut hid = Hid::new(path);
+        hid.fold().unwrap();
+        hid.unfold().unwrap();
+        hid.hinge(90.0, 600).unwrap();
+        hid.touch_on(2, "down", 0.5, 0.25).unwrap();
+        drop(hid);
+        assert_eq!(rx.recv().unwrap(), "fold");
+        assert_eq!(rx.recv().unwrap(), "unfold");
+        assert_eq!(rx.recv().unwrap(), "hinge 90.0 600");
+        assert_eq!(rx.recv().unwrap(), "@2 touch down 0.50000 0.25000 none");
+        handle.join().unwrap();
+        let _ = std::fs::remove_dir_all(&d);
     }
 }

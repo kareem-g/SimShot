@@ -58,18 +58,45 @@ impl Device {
         Ok(Self { dir })
     }
 
+    /// One value from the device's sim.env (`KEY=value` lines).
+    fn env_value(&self, key: &str) -> Result<String> {
+        let text = std::fs::read_to_string(self.dir.join("sim.env"))
+            .with_context(|| format!("reading {}/sim.env", self.dir.display()))?;
+        text.lines()
+            .find_map(|l| l.strip_prefix(&format!("{key}=")))
+            .map(str::to_string)
+            .with_context(|| format!("sim.env has no {key}"))
+    }
+
+    /// A guest path in sim.env as the host sees it (without Darling's `/Volumes/SystemRoot` prefix).
+    fn host_path(value: &str) -> &str {
+        value.strip_prefix("/Volumes/SystemRoot").unwrap_or(value)
+    }
+
     /// The frame ring simfb writes, as the host sees it (sim.env's SIMFB_RING without Darling's
     /// `/Volumes/SystemRoot` prefix).
     pub fn ring_path(&self) -> Result<PathBuf> {
-        let env = std::fs::read_to_string(self.dir.join("sim.env"))
-            .with_context(|| format!("reading {}/sim.env", self.dir.display()))?;
-        let ring = env
-            .lines()
-            .find_map(|l| l.strip_prefix("SIMFB_RING="))
-            .context("sim.env has no SIMFB_RING: boot the phone once first")?;
-        Ok(PathBuf::from(
-            ring.strip_prefix("/Volumes/SystemRoot").unwrap_or(ring),
-        ))
+        Ok(PathBuf::from(Self::host_path(&self.env_value("SIMFB_RING")?)))
+    }
+
+    /// The frame ring for display `display` (1 is the outer/main display; 2 is a foldable's inner
+    /// display): simfb gives display N the ring `<base>-N.ring` (the base ring with `-N` before
+    /// `.ring`), and the first display keeps the base ring.
+    pub fn ring_path_for(&self, display: u32) -> Result<PathBuf> {
+        let base = self.ring_path()?;
+        if display <= 1 {
+            return Ok(base);
+        }
+        let s = base.to_string_lossy();
+        let stem = s.strip_suffix(".ring").unwrap_or(&s);
+        Ok(PathBuf::from(format!("{stem}-{display}.ring")))
+    }
+
+    /// The hinge file the engine writes (`<shared-resources>/hinge`, degrees with one decimal):
+    /// the foldable's hinge angle as the host sees it.
+    pub fn hinge_path(&self) -> Result<PathBuf> {
+        let dir = self.env_value("SIMULATOR_SHARED_RESOURCES_DIRECTORY")?;
+        Ok(PathBuf::from(Self::host_path(&dir)).join("hinge"))
     }
 
     /// simhid's input socket (a symlink when the device path is too long for a Unix socket).
@@ -81,5 +108,51 @@ impl Device {
     /// The file scripts/phone.sh's watchdog keeps while it brings the phone's backboardd back.
     pub fn healing_marker(&self) -> PathBuf {
         self.dir.join(".agent-sim-healing")
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn scratch_device(name: &str) -> (PathBuf, Device) {
+        let d = std::env::temp_dir().join(format!(
+            "agent-sim-device-{}-{name}",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(&d).unwrap();
+        std::fs::write(
+            d.join("sim.env"),
+            "SIMFB_RING=/Volumes/SystemRoot/home/k/.cache/x86sim/rings/x86sim-a64-duo-simfb.ring\nSIMULATOR_SHARED_RESOURCES_DIRECTORY=/Volumes/SystemRoot/home/k/.local/share/x86sim/var/device-a64-duo/data\nSIMULATOR_DEVICE_NAME=duo\n",
+        )
+        .unwrap();
+        let dev = Device { dir: d.clone() };
+        (d, dev)
+    }
+
+    #[test]
+    fn ring_paths_follow_simfb_naming() {
+        let (d, dev) = scratch_device("rings");
+        assert_eq!(
+            dev.ring_path().unwrap(),
+            PathBuf::from("/home/k/.cache/x86sim/rings/x86sim-a64-duo-simfb.ring")
+        );
+        assert_eq!(dev.ring_path_for(1).unwrap(), dev.ring_path().unwrap());
+        assert_eq!(
+            dev.ring_path_for(2).unwrap(),
+            PathBuf::from("/home/k/.cache/x86sim/rings/x86sim-a64-duo-simfb-2.ring")
+        );
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn hinge_path_is_the_shared_resources_file() {
+        let (d, dev) = scratch_device("hinge");
+        assert_eq!(
+            dev.hinge_path().unwrap(),
+            PathBuf::from("/home/k/.local/share/x86sim/var/device-a64-duo/data/hinge")
+        );
+        let _ = std::fs::remove_dir_all(&d);
     }
 }
