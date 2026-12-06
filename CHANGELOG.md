@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.2.0 - 2026-12-06
 
 - README rewritten as the complete, agent-ready guide to every device type (iPhone, iPad, iPhone Duo):
   device tables with exact App Store sizes, the shared-runtime note (iPhone and iPad use the same
