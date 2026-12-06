@@ -11,6 +11,14 @@
 - `agent-sim serve` takes `--display` (1 outer, 2 inner) and `--view-only` for a watch-only
   browser preview: the page shows the screen and sends no input back to the phone.
 
+- Fixed the Duo's inner-display capture: simfb names extra rings after their screenID (the
+  inner display is screenID 3, so display 2 reads `<base>-3.ring`), and fold/unfold/hinge now
+  wait for the hinge to settle instead of reporting the in-flight angle. Live proof in
+  [docs/DUO.md](docs/DUO.md): the Duo boots on the installed iOS 27.2 (24B8117) runtime,
+  outer capture 1398×2034 is a real home screen, inner capture 2007×2853 shows the display's
+  "Activate Display" screen (SpringBoard never claims it on this runtime; `snapshot` also
+  fails there).
+
 - `agent-sim mac` carries no Apple key: the key macOS asks QEMU's SMC for is copied from the reims-ctl source that
   `mac build` fetches into `smc-key` in the Mac home the first time a Mac starts (`AGENT_SIM_MAC_SMC_KEY` overrides
   it), and `mac doctor` checks it. Macs and golden images made before keep working with no step. `mac install` and

@@ -141,17 +141,35 @@ fn hinge_after(dev: &Device, done: &str) -> String {
     }
 }
 
+/// Wait for the hinge to reach `target` (within 2°), up to 30 s: the engine animates at its own
+/// pace, slower than the `ms` the move asked for — a read right after the move still shows the
+/// hinge barely started (about 3° after an unfold).
+fn wait_for_hinge(dev: &Device, target: f64) {
+    let deadline = std::time::Instant::now() + Duration::from_secs(30);
+    loop {
+        if let Ok(deg) = hinge_degrees(dev) {
+            if (deg - target).abs() <= 2.0 {
+                return;
+            }
+        }
+        if std::time::Instant::now() >= deadline {
+            return;
+        }
+        std::thread::sleep(Duration::from_millis(250));
+    }
+}
+
 /// Fold the Duo closed (the hinge to 0°) and report the hinge once it settles.
 pub fn fold_device(dev: &Device) -> Result<String> {
     hid(dev).fold()?;
-    std::thread::sleep(Duration::from_millis(700));
+    wait_for_hinge(dev, 0.0);
     Ok(hinge_after(dev, "folded"))
 }
 
 /// Open the Duo flat (the hinge to 180°) and report the hinge once it settles.
 pub fn unfold_device(dev: &Device) -> Result<String> {
     hid(dev).unfold()?;
-    std::thread::sleep(Duration::from_millis(700));
+    wait_for_hinge(dev, 180.0);
     Ok(hinge_after(dev, "unfolded"))
 }
 
@@ -162,7 +180,7 @@ pub fn set_hinge(dev: &Device, degrees: f64, ms: u64) -> Result<String> {
         bail!("hinge angle must be 0..180 degrees (got {degrees})");
     }
     hid(dev).hinge(degrees, ms)?;
-    std::thread::sleep(Duration::from_millis(ms + 100));
+    wait_for_hinge(dev, degrees);
     Ok(hinge_after(dev, &format!("hinge {degrees:.1}°")))
 }
 

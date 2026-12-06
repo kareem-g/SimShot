@@ -80,12 +80,35 @@ impl Device {
     }
 
     /// The frame ring for display `display` (1 is the outer/main display; 2 is a foldable's inner
-    /// display): simfb gives display N the ring `<base>-N.ring` (the base ring with `-N` before
-    /// `.ring`), and the first display keeps the base ring.
+    /// display): simfb names an extra display's ring after its screenID, not its index — the
+    /// Duo's inner display is screenID 3, so its ring is `<base>-3.ring`, not `<base>-2.ring`.
+    /// Display N is therefore the (N-1)th extra ring next to the base ring, in screenID order;
+    /// with no extra ring the literal `<base>-N.ring` name is returned, so the caller still
+    /// reports that display as having no frame.
     pub fn ring_path_for(&self, display: u32) -> Result<PathBuf> {
         let base = self.ring_path()?;
         if display <= 1 {
             return Ok(base);
+        }
+        if let (Some(parent), Some(stem)) = (base.parent(), base.file_stem()) {
+            let stem = stem.to_string_lossy().into_owned();
+            let prefix = format!("{stem}-");
+            let mut extra: Vec<u32> = std::fs::read_dir(parent)
+                .into_iter()
+                .flatten()
+                .filter_map(|e| e.ok())
+                .filter_map(|e| {
+                    e.file_name()
+                        .to_string_lossy()
+                        .strip_prefix(&prefix)
+                        .and_then(|rest| rest.strip_suffix(".ring"))
+                        .and_then(|n| n.parse::<u32>().ok())
+                })
+                .collect();
+            extra.sort_unstable();
+            if let Some(n) = extra.get((display - 2) as usize) {
+                return Ok(parent.join(format!("{stem}-{n}.ring")));
+            }
         }
         let s = base.to_string_lossy();
         let stem = s.strip_suffix(".ring").unwrap_or(&s);
@@ -122,9 +145,13 @@ mod tests {
         ));
         let _ = std::fs::remove_dir_all(&d);
         std::fs::create_dir_all(&d).unwrap();
+        let ring = d.join("x86sim-a64-duo-simfb.ring");
         std::fs::write(
             d.join("sim.env"),
-            "SIMFB_RING=/Volumes/SystemRoot/home/k/.cache/x86sim/rings/x86sim-a64-duo-simfb.ring\nSIMULATOR_SHARED_RESOURCES_DIRECTORY=/Volumes/SystemRoot/home/k/.local/share/x86sim/var/device-a64-duo/data\nSIMULATOR_DEVICE_NAME=duo\n",
+            format!(
+                "SIMFB_RING=/Volumes/SystemRoot{}\nSIMULATOR_SHARED_RESOURCES_DIRECTORY=/Volumes/SystemRoot/home/k/.local/share/x86sim/var/device-a64-duo/data\nSIMULATOR_DEVICE_NAME=duo\n",
+                ring.display()
+            ),
         )
         .unwrap();
         let dev = Device { dir: d.clone() };
@@ -136,12 +163,25 @@ mod tests {
         let (d, dev) = scratch_device("rings");
         assert_eq!(
             dev.ring_path().unwrap(),
-            PathBuf::from("/home/k/.cache/x86sim/rings/x86sim-a64-duo-simfb.ring")
+            d.join("x86sim-a64-duo-simfb.ring")
         );
         assert_eq!(dev.ring_path_for(1).unwrap(), dev.ring_path().unwrap());
+        // simfb names extra rings after their screenID, not their index: the Duo's inner
+        // display is screenID 3, so display 2 is the first extra ring (-3), display 3 the
+        // next (-5); with no more extra rings the literal name is the fallback.
+        std::fs::write(d.join("x86sim-a64-duo-simfb-3.ring"), b"").unwrap();
+        std::fs::write(d.join("x86sim-a64-duo-simfb-5.ring"), b"").unwrap();
         assert_eq!(
             dev.ring_path_for(2).unwrap(),
-            PathBuf::from("/home/k/.cache/x86sim/rings/x86sim-a64-duo-simfb-2.ring")
+            d.join("x86sim-a64-duo-simfb-3.ring")
+        );
+        assert_eq!(
+            dev.ring_path_for(3).unwrap(),
+            d.join("x86sim-a64-duo-simfb-5.ring")
+        );
+        assert_eq!(
+            dev.ring_path_for(4).unwrap(),
+            d.join("x86sim-a64-duo-simfb-4.ring")
         );
         let _ = std::fs::remove_dir_all(&d);
     }
