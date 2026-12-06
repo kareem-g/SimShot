@@ -13,7 +13,7 @@ iPad 13" screenshot size, with no resize needed.
   (390 GB free). The iOS runtime alone is 27 GB unpacked, and the JIT/AOT
   image is ~2 GB more (see "JIT shared-cache cap" below).
 - Install is the same as for phones:
-  `curl -fsSL https://raw.githubusercontent.com/Developing-Gamer/agent-sim/main/install.sh | bash`
+  `curl -fsSL https://raw.githubusercontent.com/kareem-g/SimShot/main/install.sh | bash`
 - The binary is `~/.local/bin/agent-sim` and is not on the default PATH in
   non-interactive shells; prefix `export PATH=$HOME/.local/bin:$PATH`.
 - An installed copy (for example `~/.local/share/agent-sim/src/`) is **not**

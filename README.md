@@ -1,6 +1,9 @@
-# agent-sim
+# SimShot
 
-**iOS simulators for AI agents, on ordinary Linux machines.** No Mac, no GPU.
+**The ultimate tool for App Store screenshots — iPhone and iPad simulators on ordinary Linux machines.** No Mac, no GPU.
+
+> **SimShot is built on [agent-sim](https://github.com/Developing-Gamer/agent-sim) by [Developing-Gamer](https://github.com/Developing-Gamer).**
+> agent-sim is the iOS-simulator-on-Linux tool this project continues and rebrands for App Store screenshots. All credit for the simulator itself goes to them — SimShot adds the screenshot-first workflow, the iPad setup, and the GPU rendering notes. See [Credits](#credits).
 
 <p align="center"><img src="docs/images/dino.gif" width="540" alt="The dino game in Safari on an iOS simulator running on a Linux VM, played by a script that reads the screen and taps"></p>
 
@@ -13,7 +16,7 @@ Settings and Safari</a></p>
 > x86Sim is what runs Apple's iOS simulator on Linux, and it has done that since its first release. agent-sim is the
 > agent layer on top of it. If agent-sim is useful to you, [star x86Sim](https://github.com/x86sim/x86sim) too.
 
-agent-sim takes the iOS simulator that x86Sim runs on an x86-64 Linux VM and gives agents what they need to test iOS
+SimShot takes the iOS simulator that x86Sim runs on an x86-64 Linux VM and gives agents what they need to test iOS
 apps: install an `.ipa`, read the screen as text, tap, type, scroll, and watch it live in a browser. One command line
 for scripts and CI, and an MCP server for Claude Code, Cursor, Codex and other agents.
 
@@ -30,12 +33,21 @@ tapped @e2 button "General"
 
 > **Status: early.** It works end to end; expect rough edges, and see [what does not work yet](docs/KNOWN_ISSUES.md).
 
+## App Store screenshots
+
+SimShot exists to produce the screenshots App Store Connect asks for, straight from a Linux machine:
+
+- **iPhone 6.9" (1320×2868) and 6.5" (1242×2688)** and **iPad 13" (2048×2732)** — the exact sizes, captured from real simulator devices. The iPad shot needs no resize: the iPad Pro 12.9" simulator renders at exactly 2048×2732.
+- **Agent-driven captures:** install a universal `.ipa`, drive the app over MCP (`snapshot`, `tap`, `type`, `screenshot`), and capture a full customer journey screen by screen.
+- **GPU rendering:** on a host with an NVIDIA GPU the simulator renders through Metal-over-Vulkan instead of CPU, so captures stay fast.
+- **iPad setup:** [docs/IPAD.md](docs/IPAD.md) — device setup, 2048×2732 screenshots, GPU rendering, the JIT shared-cache cap and the AOT rebuild.
+
 ## Quick start
 
 On an x86-64 Linux machine with Ubuntu 24.04 (8+ CPUs, 16 GB of memory, 60 GB of free disk):
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/Developing-Gamer/agent-sim/main/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/kareem-g/SimShot/main/install.sh | bash
 agent-sim setup      # once, about half an hour: x86Sim, Apple's iOS runtime (8 GB, from Apple), a first phone
 agent-sim up         # boot it: 12-30 s, depending on the CPU
 agent-sim snapshot
@@ -144,10 +156,10 @@ screenshot and video. `agent-sim env` sets appearance, language, time zone, stat
 baseline.png` fails on a visual change. For GitHub Actions:
 
 ```yaml
-- uses: Developing-Gamer/agent-sim@main
+- uses: kareem-g/SimShot@main
   with: { phones: 3 }
 - run: agent-sim test --xctestrun build/App.xctestrun --shards 3 --artifacts agent-sim-artifacts
-- uses: Developing-Gamer/agent-sim/cleanup@main
+- uses: kareem-g/SimShot/cleanup@main
   if: always()
 ```
 
@@ -187,7 +199,7 @@ agent-sim mac -m m1 ssh sw_vers
 
 [x86Sim](https://github.com/x86sim/x86sim) runs Apple's arm64 simulator runtime on x86-64 Linux: Darling provides
 the macOS kernel interfaces, dynarmic translates the ARM code, and Mesa's CPU Vulkan driver draws Metal through
-metal2vulkan. agent-sim builds the agent-facing product on top of it:
+metal2vulkan. SimShot builds the agent-facing product on top of it:
 
 - **A phone set up for speed:** a pre-translated runtime, the services apps need and none they do not, the screen
   drawn at 2x, and reduced transparency and motion. Scrolling runs at about 55 fps on a Zen 5 VM, and a touch
@@ -211,6 +223,11 @@ metal2vulkan. agent-sim builds the agent-facing product on top of it:
 
 ## Credits
 
+SimShot is a rebranded continuation of [agent-sim](https://github.com/Developing-Gamer/agent-sim) by
+[Developing-Gamer](https://github.com/Developing-Gamer) (Armaan Jain), kept under its Apache-2.0 license. The
+simulator, the agent layer and the MCP server are their work; SimShot adds the App Store screenshot positioning
+and the iPad documentation.
+
 agent-sim builds on [x86Sim](https://github.com/x86sim/x86sim), which runs Apple's simulator runtimes on Linux
 through [Darling](https://github.com/darlinghq/darling), [dynarmic](https://github.com/azahar-emu/dynarmic) and
 [metal2vulkan](https://github.com/steelbrain/metal2vulkan). Fixes agent-sim needs in x86Sim itself live in
@@ -219,9 +236,9 @@ through [Darling](https://github.com/darlinghq/darling), [dynarmic](https://gith
 Apple's runtimes are downloaded from Apple onto your own machine by x86Sim's runtime downloader and are never part of
 this repository.
 
-agent-sim is an independent project. It is not affiliated with, endorsed by or sponsored by Apple, and iOS, Safari and
-Xcode are trademarks of Apple Inc. Apple's simulator runtimes come with Apple's own license terms; check that your use
-complies with them.
+SimShot is an independent project, built on agent-sim. It is not affiliated with, endorsed by or sponsored by Apple,
+and iOS, Safari and Xcode are trademarks of Apple Inc. Apple's simulator runtimes come with Apple's own license terms;
+check that your use complies with them.
 
 `agent-sim mac` is inspired by [macbox](https://github.com/0xdaniell/macbox) by 0xdaniell and runs
 [Reims vGPU](https://github.com/steelbrain/reims-vgpu), its QEMU, [reims-util](https://github.com/steelbrain/reims-util)
